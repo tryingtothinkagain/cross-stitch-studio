@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cross-Stitch Studio — User Guide &amp; Setup Manual</title>
+  <style>
+    :root {
+      --bg: #f3ede2;
+      --surface: #fbf8f2;
+      --border: #ddd3c0;
+      --text: #241f1a;
+      --muted: #6c6257;
+      --accent: #b35436;
+      --emerald: #2e6f56;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px 56px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px 40px;
+      box-shadow: 0 10px 30px rgba(36, 31, 26, 0.08);
+    }
+    h1, h2, h3, h4 {
+      font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    h1 { font-size: 28px; margin-top: 0; border-bottom: 2px solid var(--border); padding-bottom: 12px; }
+    h2 { font-size: 21px; margin-top: 32px; color: var(--accent); }
+    h3 { font-size: 17px; margin-top: 22px; }
+    a { color: var(--accent); font-weight: 600; }
+    hr { border: none; border-top: 1px solid var(--border); margin: 26px 0; }
+    code {
+      font-family: ui-monospace, "SF Mono", Consolas, monospace;
+      background: #efe8da;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.9em;
+    }
+    pre {
+      background: #241f1a;
+      color: #f6f1e7;
+      padding: 14px 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+    pre code { background: transparent; padding: 0; color: inherit; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #efe8da; font-weight: 700; }
+    ul, ol { padding-left: 22px; }
+    li { margin: 6px 0; }
+    @media (max-width: 640px) {
+      main { padding: 22px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+<h1>Cross-Stitch Studio — User Guide &amp; Setup Manual</h1>
+<p>Welcome to <strong>Cross-Stitch Studio</strong>! This guide is written for everyone — <strong>no Git, coding, or command-line experience needed.</strong></p>
+<p>Cross-Stitch Studio runs privately on your home computer and lets you open it from your <strong>iPad, tablet, phone, or computer</strong> over your home Wi-Fi to turn any picture into a cross-stitch pattern (matched to official <strong>DMC embroidery floss</strong> colors) and mark off stitches with your <strong>Apple Pencil</strong> or finger.</p>
+<hr />
+<h2>Quick Download (No Git Required)</h2>
+<ol>
+<li>Download the latest ZIP file directly:
+👉 <strong><a href="https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest/download/cross-stitch-studio-v1.0.0.zip">Download Cross-Stitch Studio (ZIP)</a></strong>
+<em>(Or visit the <a href="https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest">Releases Page</a> to see all downloads.)</em></li>
+<li><strong>Unzip the folder</strong> onto your computer (for example, into your <strong>Documents</strong> or <strong>Desktop</strong> folder):
+<ul>
+<li><strong>Windows:</strong> Right-click <code>cross-stitch-studio-v1.0.0.zip</code> → click <strong>Extract All...</strong> → click <strong>Extract</strong>. <em>(Important: Don't try to run it from inside the ZIP preview — always extract it first!)</em></li>
+<li><strong>Mac:</strong> Double-click <code>cross-stitch-studio-v1.0.0.zip</code> to unpack the folder.</li>
+</ul>
+</li>
+</ol>
+<hr />
+<h2>Step 1: One-Time Python Setup (Takes ~2 Minutes)</h2>
+<p>Cross-Stitch Studio runs on Python 3 (free and official). If you already have Python 3.10 or newer installed, you can skip right to <strong>Step 2</strong>.</p>
+<h3>On Windows</h3>
+<ol>
+<li>Go to <strong><a href="https://www.python.org/downloads/">python.org/downloads</a></strong> and click the big yellow <strong>Download Python</strong> button.</li>
+<li>Open the downloaded installer.</li>
+<li><strong>IMPORTANT:</strong> Before clicking <em>Install Now</em>, check the box at the very bottom that says:
+✅ <strong><code>Add python.exe to PATH</code></strong></li>
+<li>Click <strong>Install Now</strong> and wait for it to finish.</li>
+</ol>
+<h3>On Mac</h3>
+<ol>
+<li>Go to <strong><a href="https://www.python.org/downloads/">python.org/downloads</a></strong> and download the macOS installer (<code>.pkg</code>).</li>
+<li>Double-click the installer and follow the prompts to finish.</li>
+</ol>
+<hr />
+<h2>Step 2: Start Cross-Stitch Studio</h2>
+<h3>On Windows</h3>
+<ol>
+<li>Open the extracted <code>cross-stitch-studio</code> folder.</li>
+<li>Double-click <strong><code>start.bat</code></strong>.
+<ul>
+<li><em>First time only:</em> It will automatically install the two small image libraries it needs (<code>Pillow</code> and <code>NumPy</code>) — this takes about 20 seconds and needs an internet connection once. After that, it works completely offline on your home Wi-Fi!</li>
+<li><em>Windows SmartScreen pop-up?</em> If Windows says &quot;Windows protected your PC,&quot; click <strong>More info</strong> → <strong>Run anyway</strong>.</li>
+</ul>
+</li>
+</ol>
+<h3>On Mac</h3>
+<ol>
+<li>Open the extracted <code>cross-stitch-studio</code> folder.</li>
+<li>Double-click <strong><code>start-mac.command</code></strong> (or <strong>Right-click → Open</strong> the first time if macOS asks to confirm opening a downloaded script).
+<ul>
+<li><em>If macOS says you don't have permission to run <code>start-mac.command</code>:</em> Open <strong>Terminal</strong>, type <code>chmod +x </code>, drag <code>start-mac.command</code> into the Terminal window, press <strong>Enter</strong>, and then double-click <code>start-mac.command</code>.</li>
+</ul>
+</li>
+</ol>
+<h3>Keep the Server Window Open</h3>
+<p>When it starts, you will see a small window displaying your addresses, similar to this:</p>
+<pre><code class="language-text">============================================================
+  Cross-Stitch Studio is running!
+============================================================
+  This computer : http://localhost:8080
+  iPad / LAN    : http://192.168.1.42:8080
+  Hostname      : http://MY-PC:8080
+============================================================
+</code></pre>
+<ul>
+<li><strong>Leave this window open</strong> while you or your iPad are using the website.</li>
+<li>When you are finished for the day, you can simply close the window (all your patterns and progress are already auto-saved!).</li>
+</ul>
+<hr />
+<h2>Step 3: Open It on Your Computer or iPad</h2>
+<h3>On the Same Computer</h3>
+<p>Open your web browser (Chrome, Safari, Edge, or Firefox) and go to:
+<strong><code>http://localhost:8080</code></strong></p>
+<h3>On Your iPad (or Phone / Another Computer on the Same Wi-Fi)</h3>
+<ol>
+<li>Make sure your iPad is connected to the <strong>same home Wi-Fi network</strong> as the computer running Cross-Stitch Studio.</li>
+<li>Open <strong>Safari</strong> on your iPad.</li>
+<li>Type the <strong><code>iPad / LAN</code></strong> address shown in the server window into Safari's address bar — for example: <strong><code>http://192.168.1.42:8080</code></strong> (use the exact numbers shown on <em>your</em> computer!).</li>
+<li><strong>Pro Tip — Make It Feel Like a Native iPad App:</strong>
+In Safari on your iPad, tap the <strong>Share button</strong> (square with upward arrow) → tap <strong>Add to Home Screen</strong> → tap <strong>Add</strong>. Now you'll have a dedicated <strong>Stitch Studio</strong> icon on your iPad home screen that opens full-screen without Safari toolbars!</li>
+</ol>
+<h3>If Your iPad Can't Connect (Windows Firewall)</h3>
+<p>Windows sometimes blocks incoming connections from other devices on your Wi-Fi if your network is marked <strong>Public</strong>.</p>
+<ol>
+<li>In the extracted <code>cross-stitch-studio</code> folder, open the <strong><code>scripts</code></strong> folder.</li>
+<li>Right-click <strong><code>allow-lan-firewall.ps1</code></strong> → click <strong>Run with PowerShell</strong> (and click <strong>Yes</strong> when Windows asks for Administrator permission).</li>
+<li>This adds a safe local-network-only firewall rule for port <code>8080</code>. Refresh Safari on your iPad and it will load right away!</li>
+</ol>
+<p><em>(On Mac: if macOS pops up asking <em>&quot;Do you want the application 'Python' to accept incoming network connections?&quot;</em>, click <strong>Allow</strong>.)</em></p>
+<hr />
+<h2>How to Use Cross-Stitch Studio</h2>
+<h3>1. Turning Any Photo into a Cross-Stitch Pattern</h3>
+<ol>
+<li>Tap <strong>From Photo</strong> (you can do this right from your iPad using your Photo Library or Camera, or from your computer!).</li>
+<li>Choose any picture (JPEG, PNG, WebP, GIF, or iPhone/iPad HEIC photos).</li>
+<li><strong>Optional — Crop your photo:</strong> Tap the <strong>Crop Original</strong> tab and drag the box or corners to zoom in tightly on a face, pet, or flower.</li>
+<li><strong>Choose your exact stitch size:</strong>
+<ul>
+<li>Type any <strong>Width</strong> and <strong>Height</strong> (from <code>4</code> to <code>400</code> stitches).</li>
+<li>Keep <strong>Lock aspect</strong> checked so your picture doesn't stretch, or uncheck it for completely custom dimensions.</li>
+<li>Pick your <strong>Fabric Count</strong> (<code>11</code>, <code>14</code>, <code>16</code>, <code>18</code>, or <code>22-ct</code> Aida) to see the exact finished size in <strong>inches and centimeters</strong>.</li>
+</ul>
+</li>
+<li><strong>Choose your thread colors &amp; style:</strong>
+<ul>
+<li><strong>Official DMC Floss (454 colors):</strong> Automatically matches every color to real DMC embroidery thread using perceptual CIEDE2000 matching.</li>
+<li><strong>Maximum Floss Colors:</strong> Slide between <code>2</code> and <code>72</code> colors (15–30 colors is a sweet spot for most charts).</li>
+<li><strong>Dithering:</strong> Keep at <code>0%</code> for clean solid blocks of color, or turn up to <code>25–50%</code> for softer shading in portraits and skies.</li>
+<li><strong>Clean Confetti:</strong> Raise to <code>2–6</code> to automatically remove tiny isolated single-stitch speckles!</li>
+</ul>
+</li>
+<li>Preview how it will look sewn by tapping the <strong>Stitch Simulation</strong> tab, name your pattern, and tap <strong>Save &amp; Open in Studio</strong>.</li>
+</ol>
+<hr />
+<h3>2. Stitching &amp; Marking Off Cells with Apple Pencil (or Finger)</h3>
+<p>Once inside the <strong>Studio</strong>, every stroke auto-saves to your computer within a second (watch the green <strong>Saved</strong> badge in the top bar).</p>
+<h4>Apple Pencil Palm Rejection (<code>Stylus Only</code>)</h4>
+<ul>
+<li>As soon as your <strong>Apple Pencil</strong> touches the pattern, <strong>Stylus Only</strong> mode turns on automatically (you can also toggle it manually in the top bar).</li>
+<li>When <strong>Stylus Only</strong> is active:
+<ul>
+<li><strong>Apple Pencil:</strong> Draws and marks stitches cleanly.</li>
+<li><strong>Fingers &amp; Palm:</strong> Never leave stray marks! Use <strong>1 finger to pan/scroll</strong> around the chart and <strong>2 fingers to pinch-zoom</strong> in and out.</li>
+</ul>
+</li>
+<li>If you aren't using a stylus, turn <strong>Stylus Only</strong> off so 1 finger marks cells and 2 fingers pan/pinch-zoom.</li>
+</ul>
+<h4>Left Tool Dock — Progress Tracking Tools</h4>
+<ul>
+<li><strong>Smart ✓ (Recommended everyday tool):</strong> Swipe across unstitched cells to mark them <strong>Completed</strong>. Swipe across already-completed cells to unmark them.</li>
+<li><strong>Done:</strong> Strictly marks cells as completed.</li>
+<li><strong>Unmark:</strong> Removes completed or highlighted marks.</li>
+<li><strong>Highlight:</strong> Yellow highlighter mark — great for marking the next section you plan to stitch or where you parked a thread.</li>
+<li><strong>Block ✓:</strong> Tap any contiguous block of one color to mark (or unmark) the whole block in a single tap!</li>
+</ul>
+<h4>Left Tool Dock — Pattern Editing Tools</h4>
+<p>Want to tweak a few stray stitches, fix an eye, or draw your own pattern from scratch?</p>
+<ul>
+<li><strong>Paint:</strong> Draw with the currently selected floss color from the Floss Key.</li>
+<li><strong>Erase:</strong> Turn a stitch back into empty unstitched fabric.</li>
+<li><strong>Recolor:</strong> Tap a contiguous region to recolor the entire area with your active thread.</li>
+<li><strong>Pick (Eyedropper):</strong> Tap any square on the chart to jump straight to that thread color.</li>
+<li><strong>Pan:</strong> Drag the chart around with one finger or mouse.</li>
+<li><strong>Undo / Redo:</strong> Tap the curved arrows in the top bar (or press <code>Ctrl+Z</code> / <code>Cmd+Z</code>) — keeps up to 60 steps of history!</li>
+</ul>
+<h4>Color Spotlight + Brush Lock (Stitcher's Secret Weapon!)</h4>
+<ul>
+<li>Tap any color in the <strong>Floss Key</strong> on the right to <strong>Spotlight</strong> it. All cells of that thread pop clearly while every other color softly dims.</li>
+<li>Keep <strong>Lock brush to color</strong> checked in the floating top pill: now you can sweep your Apple Pencil freely across a busy section and it will <strong>only mark stitches of that exact thread color</strong> — zero accidental marks on neighboring colors!</li>
+</ul>
+<hr />
+<h3>3. Standard Chart Views &amp; Completed Styles</h3>
+<ul>
+<li><strong>Top bar — Chart View selector:</strong>
+<ul>
+<li><strong>Color + Symbols:</strong> Colored squares with high-contrast chart symbols (great on iPad).</li>
+<li><strong>B&amp;W Symbols:</strong> Classic printed black-and-white symbol chart.</li>
+<li><strong>Colored Symbols:</strong> Clean white grid with thread-colored symbols (Dimensions style).</li>
+<li><strong>Realistic Stitches:</strong> Preview actual <code>×</code> embroidery stitches on woven Aida fabric!</li>
+</ul>
+</li>
+<li><strong>Bottom-right HUD — Completed Style selector:</strong>
+<ul>
+<li><strong>Done: Dim + ✓</strong> — Softly shades completed cells with a crisp checkmark.</li>
+<li><strong>Done: Cross-Out</strong> — Traditional diagonal pencil cross-out marks.</li>
+<li><strong>Done: Show × Stitch</strong> — Turns every completed chart symbol into a finished embroidered <code>×</code> stitch so you can watch your project stitch itself to life as you go!</li>
+<li><strong>Done: Fade Out</strong> — Fades finished stitches away so only remaining work stays visible.</li>
+</ul>
+</li>
+<li><strong>10×10 Grid &amp; Center Arrows:</strong> Toggle <strong>Grid</strong> (bold 10×10 counting lines + numbered margins) and <strong>Center</strong> (the standard <code>▼</code> and <code>▶</code> center arrows for starting from the middle of your fabric).</li>
+</ul>
+<hr />
+<h3>4. Floss Key, Thread Equivalents, Shopping List &amp; Printing</h3>
+<ul>
+<li><strong>Switch Thread Brand Labels:</strong> At the top of the <strong>Floss Key</strong>, switch between <strong>DMC</strong>, <strong>Anchor</strong>, <strong>Cosmo</strong>, and <strong>J&amp;P Coats</strong> equivalents anytime.</li>
+<li><strong>Edit, Replace, or Merge Colors:</strong> Tap the <strong>✎</strong> icon on any thread row to:
+<ul>
+<li>Change its chart symbol to any standard cross-stitch symbol</li>
+<li>Swap it to any of the <strong>454 official DMC colors</strong> (or pick a custom color and see the closest DMC matches with ΔE accuracy!)</li>
+<li><strong>Merge</strong> two nearly identical colors into one to simplify your thread list</li>
+<li><strong>Remove</strong> a color completely</li>
+</ul>
+</li>
+<li><strong>Shopping &amp; Notes Tab:</strong> Check off threads you already own, see estimated 8m skeins needed for your chosen Aida count, and jot down fabric color, needle size, or gift notes.</li>
+<li><strong>Export / Print:</strong> Tap <strong>Export</strong> in the top bar to:
+<ul>
+<li>Download a <strong>High-Res Printable Chart + Floss Key (PNG)</strong> in any of the 4 chart styles</li>
+<li><strong>Print</strong> directly from your browser</li>
+<li>Download a portable <strong><code>.json</code> backup</strong> to share a pattern with a friend (they can click <strong>Import</strong> in their Library to open it!).</li>
+</ul>
+</li>
+</ul>
+<hr />
+<h2>Where Your Data Lives &amp; How to Back It Up</h2>
+<ul>
+<li>Everything is saved locally inside the <code>data</code> folder (<code>data/stitchcraft.db</code>) inside your <code>cross-stitch-studio</code> directory. Nothing is ever sent to any external server.</li>
+<li>To back up your entire library, simply copy the <code>data/stitchcraft.db</code> file somewhere safe (or export individual patterns as <code>.json</code> files).</li>
+</ul>
+<hr />
+<h2>Troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Issue</th>
+<th style="text-align:left">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>&quot;Python was not found&quot;</strong> on Windows</td>
+<td style="text-align:left">Install Python from <a href="https://www.python.org/downloads/">python.org/downloads</a> and make sure to check <strong><code>Add python.exe to PATH</code></strong> during installation.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>iPad says &quot;Safari could not open the page&quot;</strong></td>
+<td style="text-align:left">1. Make sure the computer's server window is still open.<br>2. Confirm both devices are on the same Wi-Fi network (not Guest Wi-Fi).<br>3. On Windows, right-click <code>scripts\allow-lan-firewall.ps1</code> → <strong>Run with PowerShell</strong> to open port <code>8080</code> for your home network.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Port 8080 is already in use</strong></td>
+<td style="text-align:left">Run the server on another port — on Windows: <code>py server.py --port 8085</code>, or on Mac: <code>python3 server.py --port 8085</code>, then use <code>:8085</code> on your iPad.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Mac says <code>start-mac.command</code> is from an unidentified developer</strong></td>
+<td style="text-align:left">Right-click (or Control-click) <code>start-mac.command</code> → click <strong>Open</strong> → click <strong>Open</strong> again.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Need a fresh copy of a pattern to stitch twice</strong></td>
+<td style="text-align:left">Open the pattern → go to the <strong>Fabric &amp; Grid</strong> tab → click <strong>Duplicate (Fresh Progress)</strong>.</td>
+</tr>
+</tbody>
+</table>
+
+  </main>
+</body>
+</html>

@@ -12,6 +12,8 @@ env/
 # Runtime user data (saved patterns & database)
 data/
 data_src/
+dist/
+*.zip
 *.db
 *.db-wal
 *.db-shm

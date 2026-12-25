@@ -2,6 +2,10 @@
 
 A self-hosted, local-network web application that converts any picture into a cross-stitch pattern of **arbitrary user-defined stitch dimensions**, matches colors to **official embroidery thread standards (454 DMC 6-strand cotton colors with Anchor, Cosmo, and J&P Coats equivalents)**, and provides an **iPad + Apple Pencil–first studio** for creating, saving, editing, and marking off completed stitches.
 
+> ### New here or don't use Git?
+> - 📦 **[Download Cross-Stitch Studio (.zip)](https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest/download/cross-stitch-studio-v1.0.0.zip)** — unzip and double-click `start.bat` (Windows) or `start-mac.command` (Mac)
+> - 📖 **[Read the Plain-English Instruction Manual (USER_GUIDE.md)](USER_GUIDE.md)** — step-by-step setup for Windows, Mac, and iPad + Apple Pencil (no Git or coding needed!)
+
 ---
 
 ## Features
@@ -90,8 +94,11 @@ pytest
 
 ```text
 cross-stitch-studio/
+├── USER_GUIDE.md               # Plain-English instruction manual (no Git required)
+├── INSTRUCTIONS.html           # Double-click offline manual for Windows & Mac
 ├── server.py                   # ThreadingHTTPServer REST API & static host
-├── start.bat / start.ps1       # Windows quick-launch scripts
+├── start.bat / start.ps1       # Windows quick-launch scripts (auto-installs deps)
+├── start-mac.command           # macOS double-click launcher (auto-installs deps)
 ├── scripts/
 │   └── allow-lan-firewall.ps1  # Optional Windows Firewall LocalSubnet helper
 ├── app/
