@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import pathlib
 import stat
 import sys
@@ -99,8 +100,12 @@ def build_release_zip() -> tuple[pathlib.Path, int]:
 def main() -> None:
     html_path = rebuild_instructions_html()
     zip_path, count = build_release_zip()
+    digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    sha_path = zip_path.with_name(zip_path.name + ".sha256")
+    sha_path.write_text(f"{digest}  {zip_path.name}\n", encoding="utf-8")
     print(f"Built {html_path.name} ({html_path.stat().st_size} bytes)")
     print(f"Built {zip_path} for v{__version__} ({zip_path.stat().st_size} bytes, {count} files)")
+    print(f"SHA-256: {digest}")
 
 
 if __name__ == "__main__":

@@ -133,14 +133,16 @@ async function init() {
       `${state.serverInfo.thread_count} Official DMC Thread Colors · ${state.serverInfo.primary_url}`;
     if (state.serverInfo.update) {
       renderUpdateUi(state.serverInfo.update);
+      // Only re-poll local status shortly after boot if the user opted into background checks
+      if (state.serverInfo.update.auto_check_enabled) {
+        setTimeout(async () => {
+          try {
+            const upd = await api.getUpdateStatus();
+            renderUpdateUi(upd);
+          } catch {}
+        }, 4500);
+      }
     }
-    // Gently re-poll once after 4.5s in case server's boot background check was still running
-    setTimeout(async () => {
-      try {
-        const upd = await api.getUpdateStatus();
-        renderUpdateUi(upd);
-      } catch {}
-    }, 4500);
   } catch (err) {
     toast(`Server connection issue: ${err.message}`, true);
   }
@@ -301,6 +303,29 @@ function bindUpdateEvents() {
     }
   });
 
+  document.getElementById('chk-auto-update-check').addEventListener('change', async (e) => {
+    const enabled = e.target.checked;
+    try {
+      const status = await api.setAutoUpdateCheck(enabled);
+      renderUpdateUi(status);
+      toast(
+        enabled
+          ? 'Automatic background update checks enabled'
+          : 'Background checks disabled (zero outbound traffic)'
+      );
+      if (enabled) {
+        setTimeout(async () => {
+          try {
+            renderUpdateUi(await api.getUpdateStatus());
+          } catch {}
+        }, 2000);
+      }
+    } catch (err) {
+      e.target.checked = !enabled;
+      toast(`Could not update setting: ${err.message}`, true);
+    }
+  });
+
   document.getElementById('btn-update-apply').addEventListener('click', async () => {
     await runOneClickUpgrade();
   });
@@ -309,22 +334,22 @@ function bindUpdateEvents() {
 async function openUpdateModal() {
   document.getElementById('modal-update').classList.remove('hidden');
   try {
+    // Only reads cached local status — never contacts GitHub unless user clicks Check Now or opted in!
     const status = await api.getUpdateStatus();
     renderUpdateUi(status);
-    if (status.status === 'idle') {
-      const fresh = await api.checkForUpdates();
-      renderUpdateUi(fresh);
-    }
   } catch (err) {
-    toast(`Could not check update status: ${err.message}`, true);
+    toast(`Could not load update status: ${err.message}`, true);
   }
 }
 
 function renderUpdateUi(upd) {
   if (!upd) return;
-  const curVer = upd.current_version || state.serverInfo?.version || '1.2.0';
+  const curVer = upd.current_version || state.serverInfo?.version || '1.2.1';
   const latestVer = upd.latest_version || curVer;
   const hasUpdate = Boolean(upd.update_available);
+  const autoOn = Boolean(upd.auto_check_enabled);
+
+  document.getElementById('chk-auto-update-check').checked = autoOn;
 
   // Header version / update pill
   const pillBtn = document.getElementById('btn-update-open');
@@ -349,7 +374,7 @@ function renderUpdateUi(upd) {
   document.getElementById('upd-latest-ver').textContent = upd.checked_at ? `v${latestVer}` : '—';
   document.getElementById('update-checked-line').textContent = upd.checked_at
     ? `Last checked ${formatRelativeDate(upd.checked_at)}`
-    : 'Automatic background check ready';
+    : (autoOn ? 'Automatic checks enabled' : 'Offline by default — zero outbound calls until you ask');
 
   const box = document.getElementById('upd-status-box');
   const applyBtn = document.getElementById('btn-update-apply');
@@ -366,17 +391,23 @@ function renderUpdateUi(upd) {
 
   if (hasUpdate) {
     const sizeKb = upd.asset_size ? ` (~${Math.round(upd.asset_size / 1024)} KB)` : '';
+    const digestTag = upd.expected_sha256 ? ' · SHA-256 verified' : '';
     const gitNote = upd.is_git_repo
       ? ' Note: this folder is a Git checkout; upgrading updates files from the release ZIP.'
       : '';
-    box.innerHTML = `<strong>Update Ready: v${escapeHtml(latestVer)}</strong>${sizeKb}<br/>Click below to automatically download, install, and restart the server.${gitNote}`;
+    box.innerHTML = `<strong>Update Ready: v${escapeHtml(latestVer)}</strong>${sizeKb}${digestTag}<br/>Click below to download, verify, install, and restart the server.${gitNote}`;
     applyBtn.textContent = `Upgrade to v${latestVer}`;
     applyBtn.classList.remove('hidden');
   } else if (upd.status === 'error') {
     box.innerHTML = `<strong>Update check unavailable</strong><br/>${escapeHtml(upd.error || 'Could not reach GitHub.')}`;
     applyBtn.classList.add('hidden');
-  } else if (upd.status === 'checking' || upd.status === 'idle') {
+  } else if (upd.status === 'checking') {
     box.textContent = 'Checking GitHub Releases for newer versions...';
+    applyBtn.classList.add('hidden');
+  } else if (upd.status === 'idle') {
+    box.innerHTML = autoOn
+      ? 'Automatic background checks are <strong>ON</strong>. Click <strong>Check Now</strong> to check immediately.'
+      : '<strong>Offline by default:</strong> Zero outbound internet calls are made until you click <strong>Check Now</strong> or enable opt-in background checks below.';
     applyBtn.classList.add('hidden');
   } else {
     box.innerHTML = `<strong>You're up to date!</strong><br/>Running the latest version (v${escapeHtml(curVer)}).`;

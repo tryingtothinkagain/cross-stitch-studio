@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import tempfile
 import threading
+import urllib.error
+import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -53,10 +56,16 @@ def test_apply_zip_update_preserves_user_data_and_updates_code():
             "1.3.0",
             extra_files={"cross-stitch-studio/data/stitchcraft.db": b"OVERWRITTEN_BAD"},
         )
-        res = apply_zip_update_bytes(zbytes, install_dir)
+        good_sha = hashlib.sha256(zbytes).hexdigest()
+        # Wrong SHA-256 must be rejected before modifying any files
+        with pytest.raises(ValueError, match="SHA-256 integrity mismatch"):
+            apply_zip_update_bytes(zbytes, install_dir, expected_sha256="0" * 64)
+
+        res = apply_zip_update_bytes(zbytes, install_dir, expected_sha256=good_sha)
         assert res["installed_version"] == "1.3.0"
         assert res["updated_files"] == 4
         assert res["deps_changed"] is False
+        assert res["sha256_verified"] is True
         assert db_file.read_bytes() == b"PRECIOUS_USER_PATTERNS_DB"
         assert '1.3.0' in (install_dir / "app" / "version.py").read_text(encoding="utf-8")
 
@@ -129,16 +138,93 @@ def test_update_manager_detects_newer_github_release_and_exposes_api():
             t = threading.Thread(target=srv.serve_forever, daemon=True)
             t.start()
             try:
-                import urllib.request
-
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/info", timeout=5) as r:
                     info = json.loads(r.read().decode("utf-8"))
                 assert info["boot_id"]
                 assert info["update"]["update_available"] is True
                 assert info["update"]["latest_version"] == "9.9.0"
+
+                # Cross-origin CSRF attempts on update endpoints must be rejected with 403
+                for endpoint in ("/api/update/check", "/api/update/settings", "/api/update/apply"):
+                    bad_req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}{endpoint}",
+                        data=b"{}",
+                        headers={
+                            "Content-Type": "application/json",
+                            "Origin": "https://evil.example",
+                        },
+                        method="POST",
+                    )
+                    with pytest.raises(urllib.error.HTTPError) as exc_info:
+                        urllib.request.urlopen(bad_req, timeout=5)
+                    assert exc_info.value.code == 403
             finally:
                 srv.shutdown()
                 srv.server_close()
     finally:
         gh_srv.shutdown()
         gh_srv.server_close()
+
+
+def test_background_update_checks_off_by_default_and_opt_in_persists():
+    hits = []
+
+    class TrapServer(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            pass
+
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+    trap = HTTPServer(("127.0.0.1", 0), TrapServer)
+    trap_port = trap.server_address[1]
+    t = threading.Thread(target=trap.serve_forever, daemon=True)
+    t.start()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = UpdateManager(
+                base_dir=Path(tmp),
+                current_version="1.2.1",
+                api_url=f"http://127.0.0.1:{trap_port}/releases/latest",
+            )
+            # Default MUST be False — zero background thread & zero outbound requests!
+            assert mgr.get_status()["auto_check_enabled"] is False
+            mgr.start_background_checks(initial_delay=0.01)
+            assert mgr._thread is None
+            assert hits == []
+
+            # Persisted opt-in setting round-trip via StitchServer & SQLite
+            db_path = Path(tmp) / "optin.db"
+            srv = create_server(host="127.0.0.1", port=0, db_path=db_path)
+            port = srv.server_address[1]
+            st = threading.Thread(target=srv.serve_forever, daemon=True)
+            st.start()
+            try:
+                assert srv.updater.get_status()["auto_check_enabled"] is False
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/update/settings",
+                    data=json.dumps({"auto_check_enabled": True}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    updated = json.loads(r.read().decode("utf-8"))
+                assert updated["auto_check_enabled"] is True
+                srv.updater.stop()
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+            # New server instance against same DB remembers the opt-in preference!
+            srv2 = create_server(host="127.0.0.1", port=0, db_path=db_path)
+            try:
+                assert srv2.updater.get_status()["auto_check_enabled"] is True
+            finally:
+                srv2.updater.stop()
+                srv2.server_close()
+    finally:
+        trap.shutdown()
+        trap.server_close()

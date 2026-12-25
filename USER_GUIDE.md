@@ -181,12 +181,13 @@ Want to tweak a few stray stitches, fix an eye, or draw your own pattern from sc
 
 ---
 
-## Keeping Up to Date (One-Click Upgrades!)
-Cross-Stitch Studio automatically checks GitHub Releases quietly in the background whenever it starts (and every 6 hours while running).
-- When a new version is published, a green **Update** banner and pill appear at the top of your Library — right on your iPad or computer!
-- Tap **View & Upgrade** → **Upgrade to vX.Y.Z** to download the new version, install it, and restart the server automatically in a few seconds.
-- You can also tap the version pill (e.g., `v1.2.0`) in the top-right corner anytime and click **Check Now**.
+## Keeping Up to Date (Privacy-First & Opt-In)
+- **Zero outbound internet calls by default:** Cross-Stitch Studio runs 100% locally on your home Wi-Fi and does **not** contact GitHub or any outside server unless you ask it to.
+- **Manual Check Anytime:** Click the version pill (e.g., `v1.2.1`) in the top-right corner of the Library and click **Check Now**.
+- **Optional Automatic Background Checks:** Inside the **Software Updates** window, you can check **Automatically check GitHub in the background (opt-in)** if you'd like the app to notify you automatically whenever a new version is published.
+- **One-Click Upgrade:** When a newer release is available, click **Upgrade to vX.Y.Z** to download the official release ZIP over HTTPS, verify its SHA-256 integrity, update the app files, and restart the server automatically.
 - **Your saved patterns (`data/stitchcraft.db`) are never touched or erased during an upgrade.**
+- *Security tip:* Always run Cross-Stitch Studio on a **personal computer on your private home Wi-Fi** (not on a work-managed computer or public/corporate Wi-Fi).
 
 ---
 

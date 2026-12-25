@@ -131,6 +131,28 @@ class PatternStore:
             cols = {row["name"] for row in conn.execute("PRAGMA table_info(patterns)").fetchall()}
             if "backstitch_json" not in cols:
                 conn.execute("ALTER TABLE patterns ADD COLUMN backstitch_json TEXT NOT NULL DEFAULT '[]'")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+                """
+            )
+            conn.commit()
+
+    def get_setting(self, key: str, default: str = "") -> str:
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return str(row["value"]) if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO settings (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, str(value)),
+            )
             conn.commit()
 
     def list_patterns(self) -> List[Dict[str, Any]]:

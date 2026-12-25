@@ -54,10 +54,15 @@ class StitchServer(ThreadingHTTPServer):
         self.static_dir = static_dir.resolve()
         self.boot_id = uuid.uuid4().hex[:12]
         self.restart_requested = False
+        persisted_auto = store.get_setting("auto_update_check", "0") == "1"
         self.updater = updater or UpdateManager(
             base_dir=BASE_DIR,
             current_version=__version__,
+            auto_check_enabled=persisted_auto,
             on_restart_requested=self.request_restart,
+            on_auto_check_changed=lambda enabled: store.set_setting(
+                "auto_update_check", "1" if enabled else "0"
+            ),
         )
         super().__init__(server_address, StitchRequestHandler)
 
@@ -85,6 +90,15 @@ class StitchRequestHandler(BaseHTTPRequestHandler):
 
     def _send_error_json(self, message: str, status: int = HTTPStatus.BAD_REQUEST) -> None:
         self._send_json({"error": message}, status=status)
+
+    def _is_same_origin(self) -> bool:
+        """Guard mutating update endpoints against cross-site browser CSRF."""
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin:
+            return True  # Non-browser clients / same-origin calls without Origin
+        host = (self.headers.get("Host") or "").strip().lower()
+        parsed = urlparse(origin)
+        return bool(host and parsed.netloc.lower() == host)
 
     def _read_json_body(self) -> Dict[str, Any]:
         length = int(self.headers.get("Content-Length", "0"))
@@ -162,10 +176,25 @@ class StitchRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/update/check":
+                if not self._is_same_origin():
+                    self._send_error_json("Cross-origin update requests are not allowed", HTTPStatus.FORBIDDEN)
+                    return
                 self._send_json(self.server.updater.check_for_updates())
                 return
 
+            if path == "/api/update/settings":
+                if not self._is_same_origin():
+                    self._send_error_json("Cross-origin update requests are not allowed", HTTPStatus.FORBIDDEN)
+                    return
+                body = self._read_json_body()
+                enabled = bool(body.get("auto_check_enabled", False))
+                self._send_json(self.server.updater.set_auto_check(enabled))
+                return
+
             if path == "/api/update/apply":
+                if not self._is_same_origin():
+                    self._send_error_json("Cross-origin update requests are not allowed", HTTPStatus.FORBIDDEN)
+                    return
                 result = self.server.updater.apply_update(trigger_restart=True)
                 self._send_json(result)
                 return
@@ -260,10 +289,25 @@ class StitchRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/update/check":
+                if not self._is_same_origin():
+                    self._send_error_json("Cross-origin update requests are not allowed", HTTPStatus.FORBIDDEN)
+                    return
                 self._send_json(self.server.updater.check_for_updates())
                 return
 
+            if path == "/api/update/settings":
+                if not self._is_same_origin():
+                    self._send_error_json("Cross-origin update requests are not allowed", HTTPStatus.FORBIDDEN)
+                    return
+                body = self._read_json_body()
+                enabled = bool(body.get("auto_check_enabled", False))
+                self._send_json(self.server.updater.set_auto_check(enabled))
+                return
+
             if path == "/api/update/apply":
+                if not self._is_same_origin():
+                    self._send_error_json("Cross-origin update requests are not allowed", HTTPStatus.FORBIDDEN)
+                    return
                 result = self.server.updater.apply_update(trigger_restart=True)
                 self._send_json(result)
                 return
@@ -351,14 +395,17 @@ def main() -> None:
     parser.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"), help="Bind host (default: 0.0.0.0)")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")), help="Port (default: 8080)")
     parser.add_argument("--db", default=os.environ.get("STITCH_DB", str(DEFAULT_DB_PATH)), help="SQLite database path")
-    parser.add_argument("--no-update-check", action="store_true", help="Disable automatic background update checks")
+    parser.add_argument("--auto-update-check", action="store_true", help="Enable opt-in background GitHub update checks")
     args = parser.parse_args()
 
     srv = create_server(host=args.host, port=args.port, db_path=Path(args.db))
-    if not args.no_update_check:
+    if args.auto_update_check:
+        srv.updater.set_auto_check(True)
+    elif srv.updater.get_status().get("auto_check_enabled"):
         srv.updater.start_background_checks(initial_delay=2.0)
 
     net = get_network_info(args.port)
+    auto_mode = "ON (opted in)" if srv.updater.get_status().get("auto_check_enabled") else "OFF (manual check only)"
 
     print("\n============================================================")
     print(f"  Cross-Stitch Studio v{__version__} is running!")
@@ -369,6 +416,7 @@ def main() -> None:
     print(f"  Hostname      : {net['hostname_url']}")
     print(f"  Database      : {args.db}")
     print(f"  Thread catalog: {len(CATALOG.threads)} official DMC floss colors")
+    print(f"  Update checks : {auto_mode}")
     print("  Press Ctrl+C to stop.")
     print("============================================================\n")
     sys.stdout.flush()

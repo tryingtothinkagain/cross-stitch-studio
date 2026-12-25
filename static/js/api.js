@@ -32,6 +32,12 @@ export const api = {
   checkForUpdates() {
     return request('/api/update/check', { method: 'POST', body: '{}' });
   },
+  setAutoUpdateCheck(enabled) {
+    return request('/api/update/settings', {
+      method: 'POST',
+      body: JSON.stringify({ auto_check_enabled: Boolean(enabled) }),
+    });
+  },
   applyUpdate() {
     return request('/api/update/apply', { method: 'POST', body: '{}' });
   },
