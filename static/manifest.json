@@ -1,0 +1,16 @@
+{
+  "name": "Cross-Stitch Studio",
+  "short_name": "Stitch Studio",
+  "description": "Local-network cross-stitch pattern maker & iPad Apple Pencil progress tracker with official DMC thread matching.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F1E7",
+  "theme_color": "#B35436",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

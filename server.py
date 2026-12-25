@@ -1,0 +1,306 @@
+"""Cross-Stitch Studio — Local-network web server and REST API.
+
+Serves the iPad/Desktop Cross-Stitch Pattern Studio over the local network
+using Python's standard ThreadingHTTPServer, SQLite persistence, and the
+CIEDE2000 DMC embroidery floss conversion engine.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import mimetypes
+import os
+import sys
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict, Optional
+from urllib.parse import parse_qs, unquote, urlparse
+
+from app.color_engine import CATALOG, convert_image_to_pattern, parse_hex_color
+from app.network import get_network_info
+from app.storage import PatternStore
+from app.symbols import get_symbol_catalog
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+DEFAULT_DB_PATH = BASE_DIR / "data" / "stitchcraft.db"
+MAX_BODY_BYTES = 35 * 1024 * 1024  # 35 MB for high-resolution iPad photos
+
+mimetypes.add_type("application/javascript", ".js")
+mimetypes.add_type("application/manifest+json", ".json")
+mimetypes.add_type("image/svg+xml", ".svg")
+
+
+class StitchServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(
+        self,
+        server_address: tuple[str, int],
+        store: PatternStore,
+        static_dir: Path = STATIC_DIR,
+    ) -> None:
+        self.store = store
+        self.static_dir = static_dir.resolve()
+        super().__init__(server_address, StitchRequestHandler)
+
+
+class StitchRequestHandler(BaseHTTPRequestHandler):
+    server: StitchServer  # type: ignore[assignment]
+
+    def log_message(self, format: str, *args: Any) -> None:
+        # Clean concise access log
+        sys.stdout.write(f"[{self.address_string()}] {format % args}\n")
+        sys.stdout.flush()
+
+    def _send_json(self, payload: Any, status: int = HTTPStatus.OK) -> None:
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_error_json(self, message: str, status: int = HTTPStatus.BAD_REQUEST) -> None:
+        self._send_json({"error": message}, status=status)
+
+    def _read_json_body(self) -> Dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0:
+            return {}
+        if length > MAX_BODY_BYTES:
+            raise ValueError(f"Request body exceeds limit ({MAX_BODY_BYTES // (1024 * 1024)} MB)")
+        raw = self.rfile.read(length)
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("JSON body must be an object")
+        return data
+
+    def _serve_static(self, rel_path: str) -> None:
+        clean = unquote(rel_path).lstrip("/")
+        if not clean:
+            clean = "index.html"
+        target = (self.server.static_dir / clean).resolve()
+        try:
+            target.relative_to(self.server.static_dir)
+        except ValueError:
+            self._send_error_json("Forbidden", HTTPStatus.FORBIDDEN)
+            return
+
+        if not target.is_file():
+            self._send_error_json("Not found", HTTPStatus.NOT_FOUND)
+            return
+
+        content = target.read_bytes()
+        mime, _ = mimetypes.guess_type(str(target))
+        if not mime:
+            mime = "application/octet-stream"
+        if mime.startswith("text/") or mime in ("application/javascript", "image/svg+xml"):
+            mime = f"{mime}; charset=utf-8"
+
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(content)
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
+
+        try:
+            if path == "/api/info":
+                port = int(self.server.server_address[1])
+                info = get_network_info(port)
+                info["thread_count"] = len(CATALOG.threads)
+                info["symbols"] = get_symbol_catalog()
+                self._send_json(info)
+                return
+
+            if path == "/api/threads":
+                q = qs.get("q", [""])[0]
+                limit = max(1, min(500, int(qs.get("limit", ["60"])[0])))
+                self._send_json({"threads": CATALOG.search(q, limit=limit)})
+                return
+
+            if path == "/api/threads/match":
+                hex_val = qs.get("hex", ["#000000"])[0]
+                limit = max(1, min(20, int(qs.get("limit", ["6"])[0])))
+                r, g, b = parse_hex_color(hex_val)
+                self._send_json({"matches": CATALOG.match_rgb(r, g, b, limit=limit)})
+                return
+
+            if path == "/api/patterns":
+                self._send_json({"patterns": self.server.store.list_patterns()})
+                return
+
+            if path.startswith("/api/patterns/"):
+                pattern_id = unquote(path[len("/api/patterns/") :]).strip("/")
+                if "/" not in pattern_id and pattern_id:
+                    pat = self.server.store.get_pattern(pattern_id)
+                    if not pat:
+                        self._send_error_json("Pattern not found", HTTPStatus.NOT_FOUND)
+                        return
+                    self._send_json(pat)
+                    return
+
+            if path.startswith("/api/"):
+                self._send_error_json("Unknown API endpoint", HTTPStatus.NOT_FOUND)
+                return
+
+            self._serve_static(path)
+        except ValueError as exc:
+            self._send_error_json(str(exc), HTTPStatus.BAD_REQUEST)
+        except Exception as exc:
+            self._send_error_json(f"Server error: {exc}", HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        try:
+            if path == "/api/convert":
+                body = self._read_json_body()
+                img_b64 = str(body.get("image_base64", ""))
+                if not img_b64:
+                    raise ValueError("image_base64 is required")
+                if "," in img_b64 and img_b64.startswith("data:"):
+                    img_b64 = img_b64.split(",", 1)[1]
+                image_bytes = base64.b64decode(img_b64)
+
+                result = convert_image_to_pattern(
+                    image_bytes=image_bytes,
+                    width=int(body.get("width", 60)),
+                    height=int(body.get("height", 60)),
+                    max_colors=int(body.get("max_colors", 24)),
+                    palette_mode=str(body.get("palette_mode", "dmc")),
+                    dither=float(body.get("dither", 0.0)),
+                    confetti_min=int(body.get("confetti_min", 0)),
+                    crop=body.get("crop"),
+                    fit_mode=str(body.get("fit_mode", "stretch")),
+                    brightness=float(body.get("brightness", 1.0)),
+                    contrast=float(body.get("contrast", 1.0)),
+                    saturation=float(body.get("saturation", 1.0)),
+                    transparent_bg=bool(body.get("transparent_bg", True)),
+                    fabric_count=int(body.get("fabric_count", 14)),
+                )
+                self._send_json(result)
+                return
+
+            if path == "/api/patterns":
+                body = self._read_json_body()
+                created = self.server.store.create_pattern(body)
+                self._send_json(created, status=HTTPStatus.CREATED)
+                return
+
+            if path.startswith("/api/patterns/") and path.endswith("/duplicate"):
+                rest = path[len("/api/patterns/") : -len("/duplicate")].strip("/")
+                body = self._read_json_body()
+                dup = self.server.store.duplicate_pattern(
+                    unquote(rest), reset_progress=bool(body.get("reset_progress", False))
+                )
+                if not dup:
+                    self._send_error_json("Pattern not found", HTTPStatus.NOT_FOUND)
+                    return
+                self._send_json(dup, status=HTTPStatus.CREATED)
+                return
+
+            self._send_error_json("Unknown API endpoint", HTTPStatus.NOT_FOUND)
+        except ValueError as exc:
+            self._send_error_json(str(exc), HTTPStatus.BAD_REQUEST)
+        except Exception as exc:
+            self._send_error_json(f"Server error: {exc}", HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def do_PUT(self) -> None:
+        self._handle_update()
+
+    def do_PATCH(self) -> None:
+        self._handle_update()
+
+    def _handle_update(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+        try:
+            if path.startswith("/api/patterns/"):
+                pattern_id = unquote(path[len("/api/patterns/") :]).strip("/")
+                if pattern_id and "/" not in pattern_id:
+                    body = self._read_json_body()
+                    updated = self.server.store.update_pattern(pattern_id, body)
+                    if not updated:
+                        self._send_error_json("Pattern not found", HTTPStatus.NOT_FOUND)
+                        return
+                    self._send_json(updated)
+                    return
+            self._send_error_json("Unknown API endpoint", HTTPStatus.NOT_FOUND)
+        except ValueError as exc:
+            self._send_error_json(str(exc), HTTPStatus.BAD_REQUEST)
+        except Exception as exc:
+            self._send_error_json(f"Server error: {exc}", HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def do_DELETE(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+        try:
+            if path.startswith("/api/patterns/"):
+                pattern_id = unquote(path[len("/api/patterns/") :]).strip("/")
+                if pattern_id and "/" not in pattern_id:
+                    deleted = self.server.store.delete_pattern(pattern_id)
+                    if not deleted:
+                        self._send_error_json("Pattern not found", HTTPStatus.NOT_FOUND)
+                        return
+                    self._send_json({"deleted": True, "id": pattern_id})
+                    return
+            self._send_error_json("Unknown API endpoint", HTTPStatus.NOT_FOUND)
+        except Exception as exc:
+            self._send_error_json(f"Server error: {exc}", HTTPStatus.INTERNAL_SERVER_ERROR)
+
+
+def create_server(
+    host: str = "0.0.0.0",
+    port: int = 8080,
+    db_path: Optional[Path] = None,
+) -> StitchServer:
+    store = PatternStore(db_path or DEFAULT_DB_PATH)
+    return StitchServer((host, port), store=store, static_dir=STATIC_DIR)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Cross-Stitch Studio local-network server")
+    parser.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"), help="Bind host (default: 0.0.0.0)")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")), help="Port (default: 8080)")
+    parser.add_argument("--db", default=os.environ.get("STITCH_DB", str(DEFAULT_DB_PATH)), help="SQLite database path")
+    args = parser.parse_args()
+
+    srv = create_server(host=args.host, port=args.port, db_path=Path(args.db))
+    net = get_network_info(args.port)
+
+    print("\n============================================================")
+    print("  Cross-Stitch Studio is running!")
+    print("============================================================")
+    print(f"  This computer : {net['local_url']}")
+    for url in net["lan_urls"]:
+        print(f"  iPad / LAN    : {url}")
+    print(f"  Hostname      : {net['hostname_url']}")
+    print(f"  Database      : {args.db}")
+    print(f"  Thread catalog: {len(CATALOG.threads)} official DMC floss colors")
+    print("  Press Ctrl+C to stop.")
+    print("============================================================\n")
+    sys.stdout.flush()
+
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down Cross-Stitch Studio...")
+    finally:
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()
