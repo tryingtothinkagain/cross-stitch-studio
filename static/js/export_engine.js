@@ -8,7 +8,29 @@
  * 3. Portable JSON backup file.
  */
 
-import { drawRealisticX } from './canvas_renderer.js';
+import { drawBackstitchLine, drawRealisticX } from './canvas_renderer.js';
+
+function summarizeBackstitchThreads(backstitch) {
+  const map = new Map();
+  for (const seg of backstitch || []) {
+    const key = `${seg.brand || 'DMC'}:${seg.code || '310'}:${seg.strands || 1}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        code: seg.code || '310',
+        brand: seg.brand || 'DMC',
+        name: seg.name || 'Black',
+        hex: seg.hex || '#000000',
+        anchor: seg.anchor || '',
+        cosmo: seg.cosmo || '',
+        jp_coats: seg.jp_coats || '',
+        strands: seg.strands || 1,
+        count: 0,
+      });
+    }
+    map.get(key).count += 1;
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count);
+}
 
 function formatBrandCode(entry, brandDisplay) {
   if (brandDisplay === 'anchor' && entry.anchor) return `Anchor ${entry.anchor} (DMC ${entry.code})`;
@@ -23,6 +45,8 @@ export function buildChartExportCanvas(pattern, options = {}) {
   const brandDisplay = pattern.thread_brand_display || 'dmc';
 
   const { width, height, palette, grid, completed, fabric_count } = pattern;
+  const backstitch = pattern.backstitch || [];
+  const bsSummary = summarizeBackstitchThreads(backstitch);
   // Choose crisp cell size so exported chart stays legible without blowing browser canvas limits
   const maxBoardPx = 3200;
   const cell = Math.max(10, Math.min(28, Math.floor(maxBoardPx / Math.max(width, height, 1))));
@@ -39,7 +63,9 @@ export function buildChartExportCanvas(pattern, options = {}) {
   const cols = Math.max(2, Math.floor((canvasW - pad * 2) / colW));
   const rowH = 34;
   const legendRows = Math.ceil(palette.length / cols);
-  const legendH = palette.length > 0 ? 58 + legendRows * rowH + 24 : 24;
+  const bsRows = Math.ceil(bsSummary.length / cols);
+  const bsSectionH = bsSummary.length > 0 ? 48 + bsRows * rowH : 0;
+  const legendH = (palette.length > 0 ? 58 + legendRows * rowH + 24 : 24) + bsSectionH;
   const canvasH = headerH + ruler + boardH + 40 + legendH + pad;
 
   const canvas = document.createElement('canvas');
@@ -157,6 +183,24 @@ export function buildChartExportCanvas(pattern, options = {}) {
   ctx.lineWidth = 2;
   ctx.strokeRect(ox, oy, boardW, boardH);
 
+  // Backstitch Outlines on exported chart
+  if (backstitch.length > 0) {
+    for (const seg of backstitch) {
+      const renderSeg = includeProgress ? seg : { ...seg, done: false };
+      drawBackstitchLine(
+        ctx,
+        ox + seg.x1 * cell,
+        oy + seg.y1 * cell,
+        ox + seg.x2 * cell,
+        oy + seg.y2 * cell,
+        renderSeg,
+        cell,
+        style,
+        'dim-check'
+      );
+    }
+  }
+
   // Rulers & Center Arrows
   ctx.fillStyle = '#4A433B';
   ctx.font = 'bold 11px ui-monospace, Consolas, monospace';
@@ -234,6 +278,51 @@ export function buildChartExportCanvas(pattern, options = {}) {
     ctx.fillText(`${entry.name} · ${entry.stitches} st (~${skeins} sk)`, x + 32, y + 20);
   });
 
+  // Backstitch / Outlines section in Floss Key (standard published chart format)
+  if (bsSummary.length > 0) {
+    const bsTop = startY + legendRows * rowH + 18;
+    ctx.fillStyle = '#1C1814';
+    ctx.font = 'bold 15px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('Backstitch / Outlines', pad, bsTop);
+
+    const bsStartY = bsTop + 26;
+    bsSummary.forEach((entry, idx) => {
+      const colIdx = Math.floor(idx / bsRows);
+      const rowIdx = idx % bsRows;
+      const x = pad + colIdx * ((canvasW - pad * 2) / cols);
+      const y = bsStartY + rowIdx * rowH;
+
+      // Diagonal backstitch swatch box
+      ctx.fillStyle = '#FAF6EE';
+      ctx.fillRect(x, y, 24, 24);
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, 24, 24);
+      ctx.strokeStyle = entry.hex;
+      ctx.lineWidth = entry.strands >= 2 ? 3.5 : 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + 20);
+      ctx.lineTo(x + 20, y + 4);
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#1C1814';
+      ctx.font = 'bold 12.5px -apple-system, Segoe UI, sans-serif';
+      ctx.fillText(formatBrandCode(entry, brandDisplay), x + 32, y + 7);
+      ctx.fillStyle = '#5E554A';
+      ctx.font = '11.5px -apple-system, Segoe UI, sans-serif';
+      ctx.fillText(
+        `${entry.name} · ${entry.strands} str · ${entry.count} lines`,
+        x + 32,
+        y + 20
+      );
+    });
+  }
+
   return canvas;
 }
 
@@ -286,6 +375,7 @@ export function downloadPatternJson(pattern) {
     palette: pattern.palette,
     grid: pattern.grid,
     completed: pattern.completed,
+    backstitch: pattern.backstitch || [],
     owned_threads: pattern.owned_threads || [],
     notes: pattern.notes || '',
   };

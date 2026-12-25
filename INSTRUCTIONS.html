@@ -5,82 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cross-Stitch Studio — User Guide &amp; Setup Manual</title>
   <style>
-    :root {
-      --bg: #f3ede2;
-      --surface: #fbf8f2;
-      --border: #ddd3c0;
-      --text: #241f1a;
-      --muted: #6c6257;
-      --accent: #b35436;
-      --emerald: #2e6f56;
-    }
+    :root { --bg:#f3ede2; --surface:#fbf8f2; --border:#ddd3c0; --text:#241f1a; --muted:#6c6257; --accent:#b35436; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 28px 16px 56px;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-      font-size: 15px;
-      line-height: 1.65;
-    }
-    main {
-      max-width: 820px;
-      margin: 0 auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 36px 40px;
-      box-shadow: 0 10px 30px rgba(36, 31, 26, 0.08);
-    }
-    h1, h2, h3, h4 {
-      font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
-      color: var(--text);
-      line-height: 1.25;
-    }
-    h1 { font-size: 28px; margin-top: 0; border-bottom: 2px solid var(--border); padding-bottom: 12px; }
-    h2 { font-size: 21px; margin-top: 32px; color: var(--accent); }
-    h3 { font-size: 17px; margin-top: 22px; }
-    a { color: var(--accent); font-weight: 600; }
-    hr { border: none; border-top: 1px solid var(--border); margin: 26px 0; }
-    code {
-      font-family: ui-monospace, "SF Mono", Consolas, monospace;
-      background: #efe8da;
-      padding: 2px 6px;
-      border-radius: 5px;
-      font-size: 0.9em;
-    }
-    pre {
-      background: #241f1a;
-      color: #f6f1e7;
-      padding: 14px 18px;
-      border-radius: 10px;
-      overflow-x: auto;
-      line-height: 1.45;
-    }
-    pre code { background: transparent; padding: 0; color: inherit; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 16px 0;
-      font-size: 14px;
-    }
-    th, td {
-      border: 1px solid var(--border);
-      padding: 10px 12px;
-      text-align: left;
-      vertical-align: top;
-    }
-    th { background: #efe8da; font-weight: 700; }
-    ul, ol { padding-left: 22px; }
-    li { margin: 6px 0; }
-    @media (max-width: 640px) {
-      main { padding: 22px 18px; }
-    }
+    body { margin:0; padding:28px 16px 56px; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; font-size:15px; line-height:1.65; }
+    main { max-width:820px; margin:0 auto; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:36px 40px; box-shadow:0 10px 30px rgba(36,31,26,0.08); }
+    h1,h2,h3,h4 { font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif; color:var(--text); line-height:1.25; }
+    h1 { font-size:28px; margin-top:0; border-bottom:2px solid var(--border); padding-bottom:12px; }
+    h2 { font-size:21px; margin-top:32px; color:var(--accent); }
+    h3 { font-size:17px; margin-top:22px; }
+    a { color:var(--accent); font-weight:600; }
+    hr { border:none; border-top:1px solid var(--border); margin:26px 0; }
+    code { font-family:ui-monospace,"SF Mono",Consolas,monospace; background:#efe8da; padding:2px 6px; border-radius:5px; font-size:0.9em; }
+    pre { background:#241f1a; color:#f6f1e7; padding:14px 18px; border-radius:10px; overflow-x:auto; line-height:1.45; }
+    pre code { background:transparent; padding:0; color:inherit; }
+    table { width:100%; border-collapse:collapse; margin:16px 0; font-size:14px; }
+    th,td { border:1px solid var(--border); padding:10px 12px; text-align:left; vertical-align:top; }
+    th { background:#efe8da; font-weight:700; }
+    ul,ol { padding-left:22px; }
+    li { margin:6px 0; }
+    @media (max-width:640px) { main { padding:22px 18px; } }
   </style>
 </head>
-<body>
-  <main>
+<body><main>
 <h1>Cross-Stitch Studio — User Guide &amp; Setup Manual</h1>
 <p>Welcome to <strong>Cross-Stitch Studio</strong>! This guide is written for everyone — <strong>no Git, coding, or command-line experience needed.</strong></p>
 <p>Cross-Stitch Studio runs privately on your home computer and lets you open it from your <strong>iPad, tablet, phone, or computer</strong> over your home Wi-Fi to turn any picture into a cross-stitch pattern (matched to official <strong>DMC embroidery floss</strong> colors) and mark off stitches with your <strong>Apple Pencil</strong> or finger.</p>
@@ -88,12 +34,12 @@
 <h2>Quick Download (No Git Required)</h2>
 <ol>
 <li>Download the latest ZIP file directly:
-👉 <strong><a href="https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest/download/cross-stitch-studio-v1.0.0.zip">Download Cross-Stitch Studio (ZIP)</a></strong>
+👉 <strong><a href="https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest/download/cross-stitch-studio.zip">Download Cross-Stitch Studio (ZIP)</a></strong>
 <em>(Or visit the <a href="https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest">Releases Page</a> to see all downloads.)</em></li>
 <li><strong>Unzip the folder</strong> onto your computer (for example, into your <strong>Documents</strong> or <strong>Desktop</strong> folder):
 <ul>
-<li><strong>Windows:</strong> Right-click <code>cross-stitch-studio-v1.0.0.zip</code> → click <strong>Extract All...</strong> → click <strong>Extract</strong>. <em>(Important: Don't try to run it from inside the ZIP preview — always extract it first!)</em></li>
-<li><strong>Mac:</strong> Double-click <code>cross-stitch-studio-v1.0.0.zip</code> to unpack the folder.</li>
+<li><strong>Windows:</strong> Right-click <code>cross-stitch-studio.zip</code> → click <strong>Extract All...</strong> → click <strong>Extract</strong>. <em>(Important: Don't try to run it from inside the ZIP preview — always extract it first!)</em></li>
+<li><strong>Mac:</strong> Double-click <code>cross-stitch-studio.zip</code> to unpack the folder.</li>
 </ul>
 </li>
 </ol>
@@ -189,6 +135,7 @@ In Safari on your iPad, tap the <strong>Share button</strong> (square with upwar
 <li><strong>Maximum Floss Colors:</strong> Slide between <code>2</code> and <code>72</code> colors (15–30 colors is a sweet spot for most charts).</li>
 <li><strong>Dithering:</strong> Keep at <code>0%</code> for clean solid blocks of color, or turn up to <code>25–50%</code> for softer shading in portraits and skies.</li>
 <li><strong>Clean Confetti:</strong> Raise to <code>2–6</code> to automatically remove tiny isolated single-stitch speckles!</li>
+<li><strong>Add Backstitch Outlines (Optional):</strong> Check <strong>Add Backstitch Outlines (DMC 310 Black)</strong> to automatically add crisp dark outlines around high-contrast edges (with adjustable <strong>Outline Detail</strong> and <strong>Smooth diagonal curves</strong> so curved petals and shapes look organic instead of stair-stepped!). You can also add, edit, or draw outlines anytime later in the Studio.</li>
 </ul>
 </li>
 <li>Preview how it will look sewn by tapping the <strong>Stitch Simulation</strong> tab, name your pattern, and tap <strong>Save &amp; Open in Studio</strong>.</li>
@@ -214,6 +161,20 @@ In Safari on your iPad, tap the <strong>Share button</strong> (square with upwar
 <li><strong>Unmark:</strong> Removes completed or highlighted marks.</li>
 <li><strong>Highlight:</strong> Yellow highlighter mark — great for marking the next section you plan to stitch or where you parked a thread.</li>
 <li><strong>Block ✓:</strong> Tap any contiguous block of one color to mark (or unmark) the whole block in a single tap!</li>
+</ul>
+<h4>Left Tool Dock — Backstitch Outline Tools (Making Details Pop!)</h4>
+<p>Near the end of a cross-stitch project, stitchers often add <strong>backstitch outlines</strong> (crisp straight or diagonal lines stitched along fabric corners, typically in 1 strand of <strong>DMC 310 Black</strong> or <strong>DMC 3371 Black Brown</strong>) to make eyes, petals, lettering, and shapes stand out sharply.</p>
+<ul>
+<li><strong>Draw ╱:</strong> Touch and drag along stitch corners with your Apple Pencil (or mouse) to trace clean horizontal, vertical, or 45° diagonal outline stitches — they snap neatly to the Aida holes!</li>
+<li><strong>Done ╱:</strong> Tap or swipe along backstitch outlines as you finish sewing them to mark them completed (completed outlines highlight in emerald green — or appear as finished thread in <em>Show × Stitch</em> mode!).</li>
+<li><strong>Erase ╱:</strong> Swipe over any outline segment you want to remove.</li>
+<li><strong>Outlines Tab (Right Sidebar):</strong>
+<ul>
+<li>Tap <strong>Auto-Outline</strong> to automatically detect crisp outlines around high-contrast edges (with an <strong>Edge Detail</strong> slider and <strong>Smooth 45° diagonals</strong> toggle — and you can always tap <strong>Undo</strong> if you want to adjust the sensitivity!).</li>
+<li>Pick <strong>1 strand</strong> (classic crisp outline) or <strong>2 strands</strong> (bold accent) and choose from quick classic colors (<code>DMC 310 Black</code>, <code>DMC 3371 Black Brown</code>, <code>DMC 3799 Charcoal</code>, <code>DMC 823 Navy</code>, <code>DMC 938 Coffee</code>, <code>DMC B5200 Snow White</code>) or tap <strong>Pick DMC</strong> to choose any of the 454 official DMC colors!</li>
+<li>Toggle <strong>Outlines</strong> on/off anytime from the bottom-right HUD. Any outline thread color is automatically included in your <strong>Shopping List</strong> and <strong>Printable Chart Floss Key</strong>.</li>
+</ul>
+</li>
 </ul>
 <h4>Left Tool Dock — Pattern Editing Tools</h4>
 <p>Want to tweak a few stray stitches, fix an eye, or draw your own pattern from scratch?</p>
@@ -311,6 +272,5 @@ In Safari on your iPad, tap the <strong>Share button</strong> (square with upwar
 </tbody>
 </table>
 
-  </main>
-</body>
+</main></body>
 </html>

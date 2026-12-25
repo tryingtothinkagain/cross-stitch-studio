@@ -54,6 +54,86 @@ function shadeHex(r, g, b, delta) {
   return `rgb(${clamp(r)}, ${clamp(g)}, ${clamp(b)})`;
 }
 
+export function drawBackstitchLine(ctx, px1, py1, px2, py2, seg, cellSize, chartMode = 'color-symbol', completedStyle = 'dim-check') {
+  const strands = Math.max(1, seg.strands || 1);
+  const baseW = Math.max(1.4, cellSize * (strands >= 2 ? 0.17 : 0.115));
+  const isDone = Boolean(seg.done);
+
+  if (isDone && completedStyle === 'hide') {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(130, 122, 112, 0.22)';
+    ctx.lineWidth = Math.max(1, baseW * 0.7);
+    ctx.beginPath();
+    ctx.moveTo(px1, py1);
+    ctx.lineTo(px2, py2);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  ctx.save();
+  ctx.lineCap = 'round';
+
+  if (chartMode === 'stitch-preview' || (isDone && completedStyle === 'stitched-x')) {
+    // Realistic lustrous embroidery backstitch thread over Aida & X-stitches
+    ctx.strokeStyle = 'rgba(20, 16, 12, 0.28)';
+    ctx.lineWidth = baseW + 1.1;
+    ctx.beginPath();
+    ctx.moveTo(px1 + 0.5, py1 + 0.7);
+    ctx.lineTo(px2 + 0.5, py2 + 0.7);
+    ctx.stroke();
+
+    ctx.strokeStyle = seg.hex || '#000000';
+    ctx.lineWidth = baseW;
+    ctx.beginPath();
+    ctx.moveTo(px1, py1);
+    ctx.lineTo(px2, py2);
+    ctx.stroke();
+
+    if (cellSize >= 14) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = Math.max(0.7, baseW * 0.25);
+      ctx.beginPath();
+      ctx.moveTo(px1, py1);
+      ctx.lineTo(px2, py2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Standard cross-stitch chart style: contrasting casing/halo so black lines pop even over dark squares
+  const lum = (0.299 * (seg.r || 0) + 0.587 * (seg.g || 0) + 0.114 * (seg.b || 0)) / 255;
+  if (isDone) {
+    // Completed backstitch highlight halo (emerald glow)
+    ctx.strokeStyle = 'rgba(46, 175, 118, 0.78)';
+    ctx.lineWidth = baseW + Math.max(2.6, cellSize * 0.14);
+    ctx.beginPath();
+    ctx.moveTo(px1, py1);
+    ctx.lineTo(px2, py2);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = lum < 0.45 ? 'rgba(255, 255, 255, 0.86)' : 'rgba(20, 18, 16, 0.78)';
+    ctx.lineWidth = baseW + Math.max(1.6, cellSize * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(px1, py1);
+    ctx.lineTo(px2, py2);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = seg.hex || '#000000';
+  ctx.lineWidth = baseW;
+  if (isDone && completedStyle === 'cross-out') {
+    ctx.setLineDash([Math.max(3, cellSize * 0.22), Math.max(2, cellSize * 0.14)]);
+  }
+  ctx.beginPath();
+  ctx.moveTo(px1, py1);
+  ctx.lineTo(px2, py2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export class PatternCanvasRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -71,8 +151,10 @@ export class PatternCanvasRenderer {
     this.completedStyle = 'dim-check';
     this.showGrid = true;
     this.showCenter = true;
+    this.showBackstitch = true;
     this.spotlightIndex = -1;
     this.hoverCell = null; // { x, y }
+    this.hoverVertex = null; // { x, y } in 0..width, 0..height
     this.theme = 'light';
   }
 
@@ -116,6 +198,54 @@ export class PatternCanvasRenderer {
       return null;
     }
     return { x: col, y: row };
+  }
+
+  screenToVertex(screenX, screenY, pattern) {
+    if (!pattern) return null;
+    const gx = (screenX - this.offsetX) / this.zoom;
+    const gy = (screenY - this.offsetY) / this.zoom;
+    if (gx < -0.65 || gy < -0.65 || gx > pattern.width + 0.65 || gy > pattern.height + 0.65) {
+      return null;
+    }
+    return {
+      x: Math.max(0, Math.min(pattern.width, Math.round(gx))),
+      y: Math.max(0, Math.min(pattern.height, Math.round(gy))),
+    };
+  }
+
+  findBackstitchNear(screenX, screenY, pattern, maxDistPx = null) {
+    if (!pattern || !pattern.backstitch || pattern.backstitch.length === 0) return -1;
+    const threshold = maxDistPx ?? Math.max(11, this.zoom * 0.36);
+    const thresholdSq = threshold * threshold;
+    const z = this.zoom;
+    const ox = this.offsetX;
+    const oy = this.offsetY;
+
+    let bestIdx = -1;
+    let bestSq = thresholdSq;
+
+    for (let i = 0; i < pattern.backstitch.length; i++) {
+      const seg = pattern.backstitch[i];
+      const ax = ox + seg.x1 * z;
+      const ay = oy + seg.y1 * z;
+      const bx = ox + seg.x2 * z;
+      const by = oy + seg.y2 * z;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+      let t = 0;
+      if (lenSq > 0.0001) {
+        t = Math.max(0, Math.min(1, ((screenX - ax) * dx + (screenY - ay) * dy) / lenSq));
+      }
+      const projX = ax + t * dx;
+      const projY = ay + t * dy;
+      const dSq = (screenX - projX) ** 2 + (screenY - projY) ** 2;
+      if (dSq <= bestSq) {
+        bestSq = dSq;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
   }
 
   render(pattern) {
@@ -371,8 +501,46 @@ export class PatternCanvasRenderer {
       ctx.restore();
     }
 
-    // Pass 4: Hover cell indicator (desktop precision feedback)
-    if (this.hoverCell) {
+    // Pass 3.5: Backstitch Outlines (drawn cleanly on top of stitches & gridlines)
+    if (this.showBackstitch && pattern.backstitch && pattern.backstitch.length > 0) {
+      for (let i = 0; i < pattern.backstitch.length; i++) {
+        const seg = pattern.backstitch[i];
+        // Quick viewport cull
+        const minC = Math.min(seg.x1, seg.x2);
+        const maxC = Math.max(seg.x1, seg.x2);
+        const minR = Math.min(seg.y1, seg.y2);
+        const maxR = Math.max(seg.y1, seg.y2);
+        if (maxC < startCol - 1 || minC > endCol + 2 || maxR < startRow - 1 || minR > endRow + 2) {
+          continue;
+        }
+        drawBackstitchLine(
+          ctx,
+          ox + seg.x1 * z,
+          oy + seg.y1 * z,
+          ox + seg.x2 * z,
+          oy + seg.y2 * z,
+          seg,
+          z,
+          this.chartMode,
+          this.completedStyle
+        );
+      }
+    }
+
+    // Pass 4: Hover cell or vertex snap indicator
+    if (this.hoverVertex) {
+      const vx = ox + this.hoverVertex.x * z;
+      const vy = oy + this.hoverVertex.y * z;
+      ctx.save();
+      ctx.fillStyle = '#2f4b82';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(vx, vy, Math.max(4, Math.min(7, z * 0.22)), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (this.hoverCell) {
       const { x, y } = this.hoverCell;
       if (x >= 0 && y >= 0 && x < width && y < height) {
         ctx.strokeStyle = '#b35436';

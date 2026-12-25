@@ -40,6 +40,12 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  autoBackstitch(payload) {
+    return request('/api/backstitch/auto', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
   listPatterns() {
     return request('/api/patterns');
   },

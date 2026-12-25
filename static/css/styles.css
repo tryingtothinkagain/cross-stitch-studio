@@ -624,6 +624,74 @@ input[type="range"] {
   color: var(--emerald);
   border-color: var(--emerald);
 }
+.tool-btn[data-tool^="backstitch-"].active {
+  background: rgba(58, 78, 122, 0.14);
+  color: #2f4b82;
+  border-color: #2f4b82;
+}
+[data-theme="dark"] .tool-btn[data-tool^="backstitch-"].active {
+  background: rgba(124, 158, 224, 0.2);
+  color: #9bbaf3;
+  border-color: #9bbaf3;
+}
+
+.outline-line-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.outline-line-swatch::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 50%;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--outline-color, #000000);
+  transform: translateY(-50%) rotate(-32deg);
+}
+.preset-swatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.preset-swatch-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, box-shadow 0.12s ease;
+}
+.preset-swatch-btn:hover { transform: scale(1.1); }
+.preset-swatch-btn.active {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+.outline-summary-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+}
+.outline-creator-box {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
 /* Canvas Stage */
 .canvas-stage {

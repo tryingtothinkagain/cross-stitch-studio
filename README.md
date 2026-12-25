@@ -3,7 +3,7 @@
 A self-hosted, local-network web application that converts any picture into a cross-stitch pattern of **arbitrary user-defined stitch dimensions**, matches colors to **official embroidery thread standards (454 DMC 6-strand cotton colors with Anchor, Cosmo, and J&P Coats equivalents)**, and provides an **iPad + Apple Pencil–first studio** for creating, saving, editing, and marking off completed stitches.
 
 > ### New here or don't use Git?
-> - 📦 **[Download Cross-Stitch Studio (.zip)](https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest/download/cross-stitch-studio-v1.0.0.zip)** — unzip and double-click `start.bat` (Windows) or `start-mac.command` (Mac)
+> - 📦 **[Download Cross-Stitch Studio (.zip)](https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest/download/cross-stitch-studio.zip)** — unzip and double-click `start.bat` (Windows) or `start-mac.command` (Mac)
 > - 📖 **[Read the Plain-English Instruction Manual (USER_GUIDE.md)](USER_GUIDE.md)** — step-by-step setup for Windows, Mac, and iPad + Apple Pencil (no Git or coding needed!)
 
 ---
@@ -24,6 +24,7 @@ A self-hosted, local-network web application that converts any picture into a cr
   4. **Realistic Cross-Stitch Preview** (textured `×` embroidery stitches on Aida cloth)
 - **Standard chart navigation**: Bold 10×10 counting gridlines, 5×5 mid-lines, sticky top & left 10-stitch coordinate rulers, and center-point arrows (`▼` / `▶`) with center crosshairs.
 - **Multi-brand thread reference**: Display codes in **DMC**, **Anchor**, **Cosmo**, or **J&P Coats** equivalents, complete with stitch counts and estimated 8m skein requirements.
+- **Backstitch Outlines**: Auto-generate crisp black (or any DMC color) backstitch outlines along high-contrast edges with automatic 45° diagonal curve smoothing, or trace, erase, and mark off outlines manually from stitch hole to stitch hole with Apple Pencil — complete with contrast halos on charts, realistic thread rendering over `×` stitches, and a dedicated Backstitch section in the Floss Key, Shopping List, and printed PNG charts.
 
 ### Built for iPad & Apple Pencil
 - **Palm Rejection (`Stylus Only` mode)**: Auto-activates the moment an Apple Pencil touches the canvas — your stylus marks/edits stitches cleanly while your palm and fingers only pan (1 finger) and pinch-zoom (2 fingers).
@@ -105,6 +106,7 @@ cross-stitch-studio/
 │   ├── thread_catalog.json     # 454 official DMC floss colors + Anchor/Cosmo/J&P equivalents
 │   ├── symbols.py              # Standard non-confusable chart symbols & WCAG ink helper
 │   ├── color_engine.py         # CIELAB k-means++, CIEDE2000 matcher, dithering & confetti cleaner
+│   ├── backstitch.py           # Auto-backstitch outline detector & 45° diagonal curve smoother
 │   ├── storage.py              # Thread-safe SQLite (WAL) pattern persistence
 │   └── network.py              # Local LAN IP discovery
 ├── static/

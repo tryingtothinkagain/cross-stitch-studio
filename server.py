@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
+from app.backstitch import generate_auto_backstitch
 from app.color_engine import CATALOG, convert_image_to_pattern, parse_hex_color
 from app.network import get_network_info
 from app.storage import PatternStore
@@ -191,7 +192,39 @@ class StitchRequestHandler(BaseHTTPRequestHandler):
                     transparent_bg=bool(body.get("transparent_bg", True)),
                     fabric_count=int(body.get("fabric_count", 14)),
                 )
+                if bool(body.get("auto_backstitch", False)):
+                    result["backstitch"] = generate_auto_backstitch(
+                        width=result["width"],
+                        height=result["height"],
+                        palette=result["palette"],
+                        grid=result["grid"],
+                        threshold=float(body.get("backstitch_threshold", 26.0)),
+                        outline_outer=True,
+                        smooth_diagonals=bool(body.get("backstitch_smooth", True)),
+                        min_chain_len=int(body.get("backstitch_min_chain", 2)),
+                        thread=body.get("backstitch_thread"),
+                        strands=int(body.get("backstitch_strands", 1)),
+                    )
+                else:
+                    result["backstitch"] = []
                 self._send_json(result)
+                return
+
+            if path == "/api/backstitch/auto":
+                body = self._read_json_body()
+                segments = generate_auto_backstitch(
+                    width=int(body.get("width", 0)),
+                    height=int(body.get("height", 0)),
+                    palette=body.get("palette") or [],
+                    grid=body.get("grid") or [],
+                    threshold=float(body.get("threshold", 26.0)),
+                    outline_outer=bool(body.get("outline_outer", True)),
+                    smooth_diagonals=bool(body.get("smooth_diagonals", True)),
+                    min_chain_len=int(body.get("min_chain_len", 2)),
+                    thread=body.get("thread"),
+                    strands=int(body.get("strands", 1)),
+                )
+                self._send_json({"backstitch": segments})
                 return
 
             if path == "/api/patterns":

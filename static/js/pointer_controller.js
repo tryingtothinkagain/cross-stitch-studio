@@ -52,6 +52,7 @@ export class PointerController {
     this.drawPointerId = null;
     this.drawStartTime = 0;
     this.lastCell = null;
+    this.lastVertex = null;
     this.lastPanPoint = null;
     this.lastPinch = null;
 
@@ -78,6 +79,7 @@ export class PointerController {
     el.addEventListener('pointerleave', () => {
       if (this.mode === 'idle') {
         this.renderer.hoverCell = null;
+        this.renderer.hoverVertex = null;
         this.cb.onHoverCell(null);
       }
     });
@@ -169,6 +171,31 @@ export class PointerController {
       return;
     }
 
+    // Backstitch (Outline) tools operate on grid corners or segment proximity
+    if (currentTool === 'backstitch-draw') {
+      const vertex = this.renderer.screenToVertex(pt.x, pt.y, this.cb.getPattern());
+      if (!vertex) {
+        this.mode = 'pan';
+        this.lastPanPoint = pt;
+        return;
+      }
+      this.mode = 'draw';
+      this.drawPointerId = e.pointerId;
+      this.drawStartTime = performance.now();
+      this.lastVertex = vertex;
+      this.renderer.hoverVertex = vertex;
+      this.cb.onBeginBackstitchDraw(vertex);
+      return;
+    }
+
+    if (currentTool === 'backstitch-mark' || currentTool === 'backstitch-erase') {
+      this.mode = 'draw';
+      this.drawPointerId = e.pointerId;
+      this.drawStartTime = performance.now();
+      this.cb.onBeginBackstitchHit(pt);
+      return;
+    }
+
     // Begin Drawing / Marking / Filling / Picking Stroke
     const cell = this.renderer.screenToCell(pt.x, pt.y, this.cb.getPattern());
     if (!cell) {
@@ -222,7 +249,28 @@ export class PointerController {
       return;
     }
 
+    const currentTool = this.cb.getTool();
     if (this.mode === 'draw' && e.pointerId === this.drawPointerId) {
+      if (currentTool === 'backstitch-draw') {
+        const vertex = this.renderer.screenToVertex(pt.x, pt.y, pattern);
+        if (vertex && this.lastVertex && (vertex.x !== this.lastVertex.x || vertex.y !== this.lastVertex.y)) {
+          const path = bresenhamCells(this.lastVertex.x, this.lastVertex.y, vertex.x, vertex.y);
+          const segs = [];
+          for (let i = 0; i < path.length - 1; i++) {
+            segs.push({ x1: path[i].x, y1: path[i].y, x2: path[i + 1].x, y2: path[i + 1].y });
+          }
+          this.lastVertex = vertex;
+          this.renderer.hoverVertex = vertex;
+          this.cb.onBackstitchSegments(segs);
+        }
+        return;
+      }
+
+      if (currentTool === 'backstitch-mark' || currentTool === 'backstitch-erase') {
+        this.cb.onBackstitchHitMove(pt);
+        return;
+      }
+
       const cell = this.renderer.screenToCell(pt.x, pt.y, pattern);
       if (cell) {
         if (!this.lastCell) {
@@ -239,6 +287,17 @@ export class PointerController {
 
     // Idle hover (mouse or Apple Pencil hover preview on iPad Pro)
     if (this.mode === 'idle') {
+      if (currentTool === 'backstitch-draw') {
+        const vertex = this.renderer.screenToVertex(pt.x, pt.y, pattern);
+        const prevV = this.renderer.hoverVertex;
+        this.renderer.hoverCell = null;
+        if (vertex?.x !== prevV?.x || vertex?.y !== prevV?.y) {
+          this.renderer.hoverVertex = vertex;
+          this.cb.onViewportChange();
+        }
+        return;
+      }
+      this.renderer.hoverVertex = null;
       const cell = this.renderer.screenToCell(pt.x, pt.y, pattern);
       const prev = this.renderer.hoverCell;
       if ((cell?.x !== prev?.x) || (cell?.y !== prev?.y)) {
@@ -256,6 +315,7 @@ export class PointerController {
       this.mode = 'idle';
       this.drawPointerId = null;
       this.lastCell = null;
+      this.lastVertex = null;
       return;
     }
 

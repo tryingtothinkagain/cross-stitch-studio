@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
+from .backstitch import normalize_backstitch
 from .color_engine import estimate_skeins, render_pattern_thumbnail
 from .symbols import assign_chart_symbols, contrast_ink_hex
 
@@ -115,6 +116,7 @@ class PatternStore:
                     palette_json TEXT NOT NULL,
                     grid_json TEXT NOT NULL,
                     completed_json TEXT NOT NULL,
+                    backstitch_json TEXT NOT NULL DEFAULT '[]',
                     owned_threads_json TEXT NOT NULL DEFAULT '[]',
                     notes TEXT NOT NULL DEFAULT '',
                     thumbnail TEXT NOT NULL DEFAULT '',
@@ -125,6 +127,10 @@ class PatternStore:
                 )
                 """
             )
+            # Safe schema migration for databases created before v1.1 backstitch support
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(patterns)").fetchall()}
+            if "backstitch_json" not in cols:
+                conn.execute("ALTER TABLE patterns ADD COLUMN backstitch_json TEXT NOT NULL DEFAULT '[]'")
             conn.commit()
 
     def list_patterns(self) -> List[Dict[str, Any]]:
@@ -132,7 +138,7 @@ class PatternStore:
             rows = conn.execute(
                 """
                 SELECT id, title, width, height, fabric_count, palette_mode,
-                       thread_brand_display, palette_json, notes, thumbnail,
+                       thread_brand_display, palette_json, backstitch_json, notes, thumbnail,
                        total_stitches, completed_stitches, created_at, updated_at
                 FROM patterns
                 ORDER BY updated_at DESC
@@ -141,6 +147,7 @@ class PatternStore:
         out: List[Dict[str, Any]] = []
         for row in rows:
             pal = json.loads(row["palette_json"])
+            bs = json.loads(row["backstitch_json"] or "[]")
             out.append(
                 {
                     "id": row["id"],
@@ -151,6 +158,7 @@ class PatternStore:
                     "palette_mode": row["palette_mode"],
                     "thread_brand_display": row["thread_brand_display"],
                     "color_count": len(pal),
+                    "backstitch_count": len(bs),
                     "notes": row["notes"],
                     "thumbnail": row["thumbnail"],
                     "total_stitches": row["total_stitches"],
@@ -179,6 +187,7 @@ class PatternStore:
             "palette": json.loads(row["palette_json"]),
             "grid": json.loads(row["grid_json"]),
             "completed": json.loads(row["completed_json"]),
+            "backstitch": json.loads(row["backstitch_json"] or "[]"),
             "owned_threads": json.loads(row["owned_threads_json"]),
             "notes": row["notes"],
             "thumbnail": row["thumbnail"],
@@ -216,10 +225,11 @@ class PatternStore:
         max_pal = len(palette) - 1
         grid = [v if -1 <= v <= max_pal else -1 for v in grid]
 
+        backstitch = normalize_backstitch(data.get("backstitch"), width, height)
         owned_threads = [str(x) for x in (data.get("owned_threads") or [])]
         notes = str(data.get("notes", ""))
         total_st, done_st = _compute_stats(grid, completed)
-        thumb = render_pattern_thumbnail(width, height, palette, grid, completed)
+        thumb = render_pattern_thumbnail(width, height, palette, grid, completed, backstitch)
 
         pid = str(uuid.uuid4())
         now = _utc_now()
@@ -230,9 +240,9 @@ class PatternStore:
                 INSERT INTO patterns (
                     id, title, width, height, fabric_count, palette_mode,
                     thread_brand_display, palette_json, grid_json, completed_json,
-                    owned_threads_json, notes, thumbnail, total_stitches,
+                    backstitch_json, owned_threads_json, notes, thumbnail, total_stitches,
                     completed_stitches, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     pid,
@@ -245,6 +255,7 @@ class PatternStore:
                     json.dumps(palette),
                     json.dumps(grid, separators=(",", ":")),
                     json.dumps(completed, separators=(",", ":")),
+                    json.dumps(backstitch, separators=(",", ":")),
                     json.dumps(owned_threads),
                     notes,
                     thumb,
@@ -277,6 +288,7 @@ class PatternStore:
 
             grid_changed = "grid" in patch or width != existing["width"] or height != existing["height"]
             palette_changed = "palette" in patch or fabric_count != existing["fabric_count"]
+            bs_changed = "backstitch" in patch or width != existing["width"] or height != existing["height"]
 
             if "grid" in patch:
                 raw_grid = patch["grid"]
@@ -294,12 +306,19 @@ class PatternStore:
             else:
                 completed = existing["completed"]
 
-            if grid_changed or palette_changed:
+            if bs_changed:
+                backstitch = normalize_backstitch(
+                    patch.get("backstitch", existing.get("backstitch", [])), width, height
+                )
+            else:
+                backstitch = existing.get("backstitch", [])
+
+            if grid_changed or palette_changed or bs_changed:
                 raw_pal = patch.get("palette", existing["palette"])
                 palette = _normalize_palette(raw_pal, grid, fabric_count)
                 max_pal = len(palette) - 1
                 grid = [v if -1 <= v <= max_pal else -1 for v in grid]
-                thumb = render_pattern_thumbnail(width, height, palette, grid, completed)
+                thumb = render_pattern_thumbnail(width, height, palette, grid, completed, backstitch)
             else:
                 palette = existing["palette"]
                 thumb = existing["thumbnail"]
@@ -314,7 +333,7 @@ class PatternStore:
                     SET title = ?, width = ?, height = ?, fabric_count = ?,
                         palette_mode = ?, thread_brand_display = ?,
                         palette_json = ?, grid_json = ?, completed_json = ?,
-                        owned_threads_json = ?, notes = ?, thumbnail = ?,
+                        backstitch_json = ?, owned_threads_json = ?, notes = ?, thumbnail = ?,
                         total_stitches = ?, completed_stitches = ?, updated_at = ?
                     WHERE id = ?
                     """,
@@ -328,6 +347,7 @@ class PatternStore:
                         json.dumps(palette),
                         json.dumps(grid, separators=(",", ":")),
                         json.dumps(completed, separators=(",", ":")),
+                        json.dumps(backstitch, separators=(",", ":")),
                         json.dumps(owned_threads),
                         notes,
                         thumb,
@@ -350,6 +370,9 @@ class PatternStore:
         copy_data["title"] = f"{existing['title']} (Copy)"
         if reset_progress:
             copy_data["completed"] = [0] * (existing["width"] * existing["height"])
+            copy_data["backstitch"] = [
+                {**seg, "done": False} for seg in existing.get("backstitch", [])
+            ]
         return self.create_pattern(copy_data)
 
     def delete_pattern(self, pattern_id: str) -> bool:

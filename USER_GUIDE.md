@@ -9,11 +9,11 @@ Cross-Stitch Studio runs privately on your home computer and lets you open it fr
 ## Quick Download (No Git Required)
 
 1. Download the latest ZIP file directly:
-   👉 **[Download Cross-Stitch Studio (ZIP)](https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest/download/cross-stitch-studio-v1.0.0.zip)**
+   👉 **[Download Cross-Stitch Studio (ZIP)](https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest/download/cross-stitch-studio.zip)**
    *(Or visit the [Releases Page](https://github.com/tryingtothinkagain/cross-stitch-studio/releases/latest) to see all downloads.)*
 2. **Unzip the folder** onto your computer (for example, into your **Documents** or **Desktop** folder):
-   - **Windows:** Right-click `cross-stitch-studio-v1.0.0.zip` → click **Extract All...** → click **Extract**. *(Important: Don't try to run it from inside the ZIP preview — always extract it first!)*
-   - **Mac:** Double-click `cross-stitch-studio-v1.0.0.zip` to unpack the folder.
+   - **Windows:** Right-click `cross-stitch-studio.zip` → click **Extract All...** → click **Extract**. *(Important: Don't try to run it from inside the ZIP preview — always extract it first!)*
+   - **Mac:** Double-click `cross-stitch-studio.zip` to unpack the folder.
 
 ---
 
@@ -103,6 +103,7 @@ Windows sometimes blocks incoming connections from other devices on your Wi-Fi i
    - **Maximum Floss Colors:** Slide between `2` and `72` colors (15–30 colors is a sweet spot for most charts).
    - **Dithering:** Keep at `0%` for clean solid blocks of color, or turn up to `25–50%` for softer shading in portraits and skies.
    - **Clean Confetti:** Raise to `2–6` to automatically remove tiny isolated single-stitch speckles!
+   - **Add Backstitch Outlines (Optional):** Check **Add Backstitch Outlines (DMC 310 Black)** to automatically add crisp dark outlines around high-contrast edges (with adjustable **Outline Detail** and **Smooth diagonal curves** so curved petals and shapes look organic instead of stair-stepped!). You can also add, edit, or draw outlines anytime later in the Studio.
 6. Preview how it will look sewn by tapping the **Stitch Simulation** tab, name your pattern, and tap **Save & Open in Studio**.
 
 ---
@@ -124,6 +125,16 @@ Once inside the **Studio**, every stroke auto-saves to your computer within a se
 - **Unmark:** Removes completed or highlighted marks.
 - **Highlight:** Yellow highlighter mark — great for marking the next section you plan to stitch or where you parked a thread.
 - **Block ✓:** Tap any contiguous block of one color to mark (or unmark) the whole block in a single tap!
+
+#### Left Tool Dock — Backstitch Outline Tools (Making Details Pop!)
+Near the end of a cross-stitch project, stitchers often add **backstitch outlines** (crisp straight or diagonal lines stitched along fabric corners, typically in 1 strand of **DMC 310 Black** or **DMC 3371 Black Brown**) to make eyes, petals, lettering, and shapes stand out sharply.
+- **Draw ╱:** Touch and drag along stitch corners with your Apple Pencil (or mouse) to trace clean horizontal, vertical, or 45° diagonal outline stitches — they snap neatly to the Aida holes!
+- **Done ╱:** Tap or swipe along backstitch outlines as you finish sewing them to mark them completed (completed outlines highlight in emerald green — or appear as finished thread in *Show × Stitch* mode!).
+- **Erase ╱:** Swipe over any outline segment you want to remove.
+- **Outlines Tab (Right Sidebar):**
+  - Tap **Auto-Outline** to automatically detect crisp outlines around high-contrast edges (with an **Edge Detail** slider and **Smooth 45° diagonals** toggle — and you can always tap **Undo** if you want to adjust the sensitivity!).
+  - Pick **1 strand** (classic crisp outline) or **2 strands** (bold accent) and choose from quick classic colors (`DMC 310 Black`, `DMC 3371 Black Brown`, `DMC 3799 Charcoal`, `DMC 823 Navy`, `DMC 938 Coffee`, `DMC B5200 Snow White`) or tap **Pick DMC** to choose any of the 454 official DMC colors!
+  - Toggle **Outlines** on/off anytime from the bottom-right HUD. Any outline thread color is automatically included in your **Shopping List** and **Printable Chart Floss Key**.
 
 #### Left Tool Dock — Pattern Editing Tools
 Want to tweak a few stray stitches, fix an eye, or draw your own pattern from scratch?

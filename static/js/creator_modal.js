@@ -7,7 +7,7 @@
  */
 
 import { api } from './api.js';
-import { drawRealisticX } from './canvas_renderer.js';
+import { drawBackstitchLine, drawRealisticX } from './canvas_renderer.js';
 
 export class CreatorModal {
   constructor(callbacks) {
@@ -41,6 +41,10 @@ export class CreatorModal {
     this.brightEl = document.getElementById('create-bright');
     this.contrastEl = document.getElementById('create-contrast');
     this.satEl = document.getElementById('create-sat');
+    this.autoBsEl = document.getElementById('create-auto-backstitch');
+    this.bsOptionsEl = document.getElementById('create-bs-options');
+    this.bsThresholdEl = document.getElementById('create-bs-threshold');
+    this.bsSmoothEl = document.getElementById('create-bs-smooth');
 
     this.tabResult = document.getElementById('btn-prev-tab-result');
     this.tabCrop = document.getElementById('btn-prev-tab-crop');
@@ -163,6 +167,12 @@ export class CreatorModal {
     bindLive(this.brightEl, document.getElementById('val-bright'), '%');
     bindLive(this.contrastEl, document.getElementById('val-contrast'), '%');
     bindLive(this.satEl, document.getElementById('val-sat'), '%');
+    bindLive(this.bsThresholdEl, document.getElementById('val-create-bs-thresh'));
+    bindLive(this.bsSmoothEl);
+    this.autoBsEl.addEventListener('change', () => {
+      this.bsOptionsEl.classList.toggle('hidden', !this.autoBsEl.checked);
+      this._scheduleConvert(60);
+    });
 
     document.getElementById('btn-reset-crop').addEventListener('click', () => {
       this.crop = { x: 0, y: 0, w: 1, h: 1 };
@@ -328,6 +338,9 @@ export class CreatorModal {
       saturation: parseInt(this.satEl.value || '100', 10) / 100,
       transparent_bg: this.transparentEl.checked,
       fabric_count: parseInt(this.fabricEl.value || '14', 10),
+      auto_backstitch: this.autoBsEl.checked,
+      backstitch_threshold: parseFloat(this.bsThresholdEl.value || '26'),
+      backstitch_smooth: this.bsSmoothEl.checked,
     };
 
     try {
@@ -402,6 +415,24 @@ export class CreatorModal {
       }
       ctx.stroke();
     }
+
+    // Backstitch outlines overlay on both Chart and Realistic Stitch preview!
+    if (p.backstitch && p.backstitch.length > 0) {
+      const mode = simulateStitch ? 'stitch-preview' : 'color-symbol';
+      for (const seg of p.backstitch) {
+        drawBackstitchLine(
+          ctx,
+          seg.x1 * cell,
+          seg.y1 * cell,
+          seg.x2 * cell,
+          seg.y2 * cell,
+          seg,
+          cell,
+          mode,
+          'dim-check'
+        );
+      }
+    }
   }
 
   _renderPaletteSummary(p) {
@@ -415,7 +446,9 @@ export class CreatorModal {
       sw.title = `${c.brand} ${c.code} — ${c.name} (${c.stitches} stitches)`;
       this.paletteStrip.appendChild(sw);
     }
-    this.statsLine.textContent = `${p.width} × ${p.height} stitches · ${p.total_stitches.toLocaleString()} stitched cells · ${p.palette.length} ${p.palette_mode === 'dmc' ? 'official DMC' : 'custom'} colors`;
+    const bsCount = (p.backstitch || []).length;
+    const bsPart = bsCount > 0 ? ` · ${bsCount.toLocaleString()} backstitch lines` : '';
+    this.statsLine.textContent = `${p.width} × ${p.height} stitches · ${p.total_stitches.toLocaleString()} stitched cells · ${p.palette.length} ${p.palette_mode === 'dmc' ? 'official DMC' : 'custom'} colors${bsPart}`;
   }
 
   _positionCropBox() {

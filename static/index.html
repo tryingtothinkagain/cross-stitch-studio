@@ -173,6 +173,24 @@
         <div class="tool-divider"></div>
 
         <div class="tool-group">
+          <span class="tool-group-label">Outline</span>
+          <button class="tool-btn" data-tool="backstitch-draw" type="button" title="Draw Backstitch Outline: Trace along stitch corners with Apple Pencil or mouse">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 20L20 4"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="4" r="2"/></svg>
+            <span>Draw ╱</span>
+          </button>
+          <button class="tool-btn" data-tool="backstitch-mark" type="button" title="Mark Backstitch Done: Swipe outlines to mark completed or unmark">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 18L13 9"/><polyline points="13 15 16 18 22 11"/></svg>
+            <span>Done ╱</span>
+          </button>
+          <button class="tool-btn" data-tool="backstitch-erase" type="button" title="Erase Backstitch Outline segments">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M4 20L14 10"/><path d="M15 5l4 4m0-4l-4 4"/></svg>
+            <span>Erase ╱</span>
+          </button>
+        </div>
+
+        <div class="tool-divider"></div>
+
+        <div class="tool-group">
           <span class="tool-group-label">Edit</span>
           <button class="tool-btn" data-tool="paint" type="button" title="Paint Stitch with active floss color">
             <svg class="ico" viewBox="0 0 24 24"><path d="M18.37 2.63L14 7l-1.59-1.59a2 2 0 00-2.82 0L8 7l9 9 1.59-1.59a2 2 0 000-2.82L17 10l4.37-4.37a2.12 2.12 0 10-3-3z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
@@ -230,6 +248,7 @@
             <option value="stitched-x">Done: Show × Stitch</option>
             <option value="hide">Done: Fade Out</option>
           </select>
+          <button class="hud-btn active" id="btn-toggle-backstitch" type="button" title="Show or hide backstitch outlines">Outlines</button>
           <button class="hud-btn active" id="btn-toggle-grid" type="button" title="Toggle Grid & 10×10 Rulers">Grid</button>
           <button class="hud-btn active" id="btn-toggle-center" type="button" title="Toggle Center Crosshair & Arrows">Center</button>
           <div class="zoom-controls">
@@ -243,9 +262,10 @@
       <!-- RIGHT FLOSS KEY & LEGEND SIDEBAR -->
       <aside class="studio-sidebar" id="studio-sidebar">
         <div class="sidebar-tabs">
-          <button class="tab-btn active" data-tab="legend" type="button">Floss Key</button>
-          <button class="tab-btn" data-tab="shopping" type="button">Shopping &amp; Notes</button>
-          <button class="tab-btn" data-tab="specs" type="button">Fabric &amp; Grid</button>
+          <button class="tab-btn active" data-tab="legend" type="button">Floss</button>
+          <button class="tab-btn" data-tab="outlines" type="button">Outlines</button>
+          <button class="tab-btn" data-tab="shopping" type="button">Shop</button>
+          <button class="tab-btn" data-tab="specs" type="button">Fabric</button>
         </div>
 
         <!-- TAB: FLOSS KEY -->
@@ -272,6 +292,65 @@
           </div>
 
           <div id="floss-list" class="floss-list"></div>
+        </div>
+
+        <!-- TAB: BACKSTITCH OUTLINES -->
+        <div class="tab-panel" id="tab-outlines">
+          <div class="sidebar-section">
+            <div class="section-row">
+              <h3>Backstitch Outlines</h3>
+              <span class="badge mono" id="outline-progress-badge">0 segments</span>
+            </div>
+            <p class="muted-sm">Backstitch lines run along stitch corners at the end of a project to make shapes, eyes, and details pop.</p>
+
+            <div class="control-card">
+              <span class="card-label">Active Outline Thread</span>
+              <div class="row-inline">
+                <span class="outline-line-swatch" id="outline-active-swatch"></span>
+                <div class="floss-info">
+                  <div class="floss-code" id="outline-active-code">DMC 310</div>
+                  <div class="floss-name" id="outline-active-name">Black</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-pick-outline-thread" type="button">Pick DMC</button>
+              </div>
+              <div class="preset-swatches" id="outline-quick-swatches" aria-label="Quick outline colors"></div>
+              <label class="field">
+                <span>Thread Thickness</span>
+                <select id="select-outline-strands" class="select select-compact full-w">
+                  <option value="1" selected>1 strand (classic crisp outline)</option>
+                  <option value="2">2 strands (bold accent outline)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="sidebar-section">
+            <h3>Auto-Generate Outlines</h3>
+            <label class="field">
+              <div class="slider-head">
+                <span>Edge Detail (lower = more lines)</span>
+                <strong class="mono" id="val-studio-bs-thresh">26</strong>
+              </div>
+              <input type="range" id="studio-bs-threshold" min="10" max="55" value="26" />
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="studio-bs-smooth" checked />
+              <span>Smooth 45° diagonals on curves</span>
+            </label>
+            <div class="row-split">
+              <button class="btn btn-primary btn-sm" id="btn-auto-outline-replace" type="button">Auto-Outline</button>
+              <button class="btn btn-secondary btn-sm" id="btn-auto-outline-add" type="button" title="Keep existing outlines and add auto-detected ones">+ Add Auto</button>
+            </div>
+            <div class="row-split">
+              <button class="btn btn-ghost btn-sm" id="btn-clear-outline-progress" type="button">Reset ╱ ✓</button>
+              <button class="btn btn-danger btn-sm" id="btn-clear-outlines" type="button">Clear All ╱</button>
+            </div>
+          </div>
+
+          <div class="sidebar-section">
+            <h3>Outline Threads Used</h3>
+            <div id="outline-thread-summary" class="stack-sm"></div>
+          </div>
         </div>
 
         <!-- TAB: SHOPPING & NOTES -->
@@ -454,6 +533,26 @@
               </div>
               <input type="range" id="create-confetti" min="0" max="15" value="0" />
             </label>
+
+            <div class="outline-creator-box">
+              <label class="inline-check">
+                <input type="checkbox" id="create-auto-backstitch" />
+                <span><strong>Add Backstitch Outlines</strong> (DMC 310 Black)</span>
+              </label>
+              <div id="create-bs-options" class="stack-sm hidden">
+                <label class="field">
+                  <div class="slider-head">
+                    <span>Outline Detail (lower = more edges)</span>
+                    <strong class="mono" id="val-create-bs-thresh">26</strong>
+                  </div>
+                  <input type="range" id="create-bs-threshold" min="12" max="52" value="26" />
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="create-bs-smooth" checked />
+                  <span>Smooth diagonal curves</span>
+                </label>
+              </div>
+            </div>
           </div>
 
           <details class="control-card">

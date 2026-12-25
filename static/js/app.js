@@ -21,6 +21,15 @@ const STARTER_DMC_PALETTE = [
   { code: 'B5200', brand: 'DMC', name: 'Snow White', r: 255, g: 255, b: 255, hex: '#FFFFFF', symbol: '○', ink: '#141210', anchor: '1', cosmo: '2500', jp_coats: '' },
 ];
 
+const CLASSIC_OUTLINE_THREADS = [
+  { code: '310', brand: 'DMC', name: 'Black', r: 0, g: 0, b: 0, hex: '#000000', anchor: '403', cosmo: '600', jp_coats: '8403' },
+  { code: '3371', brand: 'DMC', name: 'Black Brown', r: 30, g: 17, b: 8, hex: '#1E1108', anchor: '382', cosmo: '310', jp_coats: '5382' },
+  { code: '3799', brand: 'DMC', name: 'Pewter Gray Vy Dk', r: 66, g: 66, b: 66, hex: '#424242', anchor: '236', cosmo: '2160', jp_coats: '' },
+  { code: '823', brand: 'DMC', name: 'Navy Blue Dark', r: 33, g: 48, b: 99, hex: '#213063', anchor: '152', cosmo: '379', jp_coats: '' },
+  { code: '938', brand: 'DMC', name: 'Coffee Brown Ult Dk', r: 54, g: 31, b: 14, hex: '#361F0E', anchor: '381', cosmo: '309', jp_coats: '5381' },
+  { code: 'B5200', brand: 'DMC', name: 'Snow White', r: 255, g: 255, b: 255, hex: '#FFFFFF', anchor: '1', cosmo: '2500', jp_coats: '' },
+];
+
 const MAX_UNDO = 60;
 
 const state = {
@@ -34,15 +43,21 @@ const state = {
   lockToSpotlight: true,
   legendSort: 'stitches',
 
+  // Active backstitch (outline) settings
+  outlineThread: { ...CLASSIC_OUTLINE_THREADS[0] },
+  outlineStrands: 1,
+  pickingOutlineThread: false,
+
   // Stroke working variables
   strokeSnapshot: null,
   strokeSmartTarget: 1,
+  strokeBsMarkTarget: true,
   strokeDirty: false,
 
   // History & persistence
   undoStack: [],
   redoStack: [],
-  dirtyFlags: { grid: false, completed: false, meta: false },
+  dirtyFlags: { grid: false, completed: false, backstitch: false, meta: false },
   saveTimer: null,
   isSaving: false,
 
@@ -89,6 +104,10 @@ async function init() {
     onHoverCell: (cell) => updateCellReadout(cell),
     onBeginStroke: (cell) => handleBeginStroke(cell),
     onStrokeCells: (cells) => handleStrokeCells(cells),
+    onBeginBackstitchDraw: (vertex) => handleBeginBackstitchDraw(vertex),
+    onBackstitchSegments: (segs) => handleBackstitchSegments(segs),
+    onBeginBackstitchHit: (pt) => handleBeginBackstitchHit(pt),
+    onBackstitchHitMove: (pt) => handleBackstitchHitMove(pt),
     onEndStroke: () => handleEndStroke(),
     onCancelStroke: () => handleCancelStroke(),
   });
@@ -290,6 +309,7 @@ function renderLibraryGrid() {
           <span>${p.fabric_count}-ct (${phys})</span>
           <span>·</span>
           <span>${p.total_stitches.toLocaleString()} st</span>
+          ${p.backstitch_count > 0 ? `<span>·</span><span>${p.backstitch_count} outlines</span>` : ''}
         </div>
         <div class="card-progress">
           <div class="card-progress-track"><div class="card-progress-fill" style="width:${pct}%"></div></div>
@@ -382,13 +402,15 @@ function openLanModal() {
 async function openStudio(patternId) {
   try {
     const pattern = await api.getPattern(patternId);
+    pattern.backstitch = pattern.backstitch || [];
     state.current = pattern;
     state.undoStack = [];
     state.redoStack = [];
-    state.dirtyFlags = { grid: false, completed: false, meta: false };
+    state.dirtyFlags = { grid: false, completed: false, backstitch: false, meta: false };
     state.spotlightIndex = -1;
     state.activeColorIndex = pattern.palette.length > 0 ? 0 : -1;
     renderer.spotlightIndex = -1;
+    renderer.hoverVertex = null;
 
     document.getElementById('library-view').classList.remove('active');
     document.getElementById('studio-view').classList.add('active');
@@ -410,6 +432,7 @@ async function openStudio(patternId) {
       renderer.fitToPattern(pattern);
       updateStudioStats();
       renderFlossLegend();
+      renderOutlinesPanel();
       renderShoppingList();
       renderFabricSpecs();
       updateSpotlightBanner();
@@ -477,7 +500,12 @@ function bindStudioEvents() {
     renderCanvas();
   });
 
-  // Grid, Center, Zoom HUD controls
+  // Grid, Outlines, Center, Zoom HUD controls
+  document.getElementById('btn-toggle-backstitch').addEventListener('click', (e) => {
+    renderer.showBackstitch = !renderer.showBackstitch;
+    e.currentTarget.classList.toggle('active', renderer.showBackstitch);
+    renderCanvas();
+  });
   document.getElementById('btn-toggle-grid').addEventListener('click', (e) => {
     renderer.showGrid = !renderer.showGrid;
     e.currentTarget.classList.toggle('active', renderer.showGrid);
@@ -539,6 +567,7 @@ function bindStudioEvents() {
     state.current.thread_brand_display = e.target.value;
     markDirty('meta');
     renderFlossLegend();
+    renderOutlinesPanel();
     renderShoppingList();
     updateSpotlightBanner();
   });
@@ -557,6 +586,37 @@ function bindStudioEvents() {
     renderFlossLegend();
     renderCanvas();
     toast('Progress marks cleared');
+  });
+
+  // Backstitch / Outlines tab controls
+  document.getElementById('btn-pick-outline-thread').addEventListener('click', () => openOutlineThreadPicker());
+  document.getElementById('select-outline-strands').addEventListener('change', (e) => {
+    state.outlineStrands = parseInt(e.target.value, 10) || 1;
+  });
+  document.getElementById('studio-bs-threshold').addEventListener('input', (e) => {
+    document.getElementById('val-studio-bs-thresh').textContent = e.target.value;
+  });
+  document.getElementById('btn-auto-outline-replace').addEventListener('click', () => runAutoOutline(false));
+  document.getElementById('btn-auto-outline-add').addEventListener('click', () => runAutoOutline(true));
+  document.getElementById('btn-clear-outline-progress').addEventListener('click', () => {
+    if (!state.current || !(state.current.backstitch || []).length) return;
+    pushUndoSnapshot();
+    for (const seg of state.current.backstitch) seg.done = false;
+    markDirty('backstitch');
+    renderOutlinesPanel();
+    renderCanvas();
+    toast('Outline progress reset');
+  });
+  document.getElementById('btn-clear-outlines').addEventListener('click', () => {
+    if (!state.current || !(state.current.backstitch || []).length) return;
+    if (!window.confirm(`Remove all ${state.current.backstitch.length} backstitch outline segments?`)) return;
+    pushUndoSnapshot();
+    state.current.backstitch = [];
+    markDirty('backstitch');
+    renderOutlinesPanel();
+    renderShoppingList();
+    renderCanvas();
+    toast('Outlines cleared');
   });
 
   // Notes & Fabric count
@@ -608,6 +668,14 @@ function setTool(tool) {
   document.querySelectorAll('.tool-dock .tool-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tool === tool);
   });
+  if (tool.startsWith('backstitch-') && renderer && !renderer.showBackstitch) {
+    renderer.showBackstitch = true;
+    document.getElementById('btn-toggle-backstitch')?.classList.add('active');
+  }
+  if (tool !== 'backstitch-draw' && renderer) {
+    renderer.hoverVertex = null;
+    renderCanvas();
+  }
   const canvas = document.getElementById('pattern-canvas');
   canvas.style.cursor = tool === 'pan' ? 'grab' : 'crosshair';
 }
@@ -646,6 +714,7 @@ function takeSnapshot() {
     grid: p.grid.slice(),
     completed: p.completed.slice(),
     palette: p.palette.map((c) => ({ ...c })),
+    backstitch: (p.backstitch || []).map((s) => ({ ...s })),
   };
 }
 
@@ -664,12 +733,15 @@ function undo() {
   state.current.grid = prev.grid;
   state.current.completed = prev.completed;
   state.current.palette = prev.palette;
+  state.current.backstitch = prev.backstitch || [];
   recomputeLocalPaletteStats();
   markDirty('grid');
   markDirty('completed');
+  markDirty('backstitch');
   updateUndoButtons();
   updateStudioStats();
   renderFlossLegend();
+  renderOutlinesPanel();
   renderShoppingList();
   renderCanvas();
 }
@@ -681,12 +753,15 @@ function redo() {
   state.current.grid = next.grid;
   state.current.completed = next.completed;
   state.current.palette = next.palette;
+  state.current.backstitch = next.backstitch || [];
   recomputeLocalPaletteStats();
   markDirty('grid');
   markDirty('completed');
+  markDirty('backstitch');
   updateUndoButtons();
   updateStudioStats();
   renderFlossLegend();
+  renderOutlinesPanel();
   renderShoppingList();
   renderCanvas();
 }
@@ -863,11 +938,119 @@ function applyFloodRecolor(startCell) {
   }
 }
 
+function canonicalSegKey(x1, y1, x2, y2) {
+  if (x1 < x2 || (x1 === x2 && y1 <= y2)) return `${x1},${y1}:${x2},${y2}`;
+  return `${x2},${y2}:${x1},${y1}`;
+}
+
+function handleBeginBackstitchDraw() {
+  if (!state.current) return;
+  state.strokeSnapshot = takeSnapshot();
+  state.strokeDirty = false;
+  renderCanvas();
+}
+
+function handleBackstitchSegments(segs) {
+  const p = state.current;
+  if (!p || !segs.length) return;
+  p.backstitch = p.backstitch || [];
+  const t = state.outlineThread;
+  let changed = false;
+
+  const indexByKey = new Map();
+  p.backstitch.forEach((s, i) => indexByKey.set(canonicalSegKey(s.x1, s.y1, s.x2, s.y2), i));
+
+  for (const raw of segs) {
+    if (raw.x1 === raw.x2 && raw.y1 === raw.y2) continue;
+    const ax = raw.x1 < raw.x2 || (raw.x1 === raw.x2 && raw.y1 <= raw.y2) ? raw.x1 : raw.x2;
+    const ay = raw.x1 < raw.x2 || (raw.x1 === raw.x2 && raw.y1 <= raw.y2) ? raw.y1 : raw.y2;
+    const bx = ax === raw.x1 && ay === raw.y1 ? raw.x2 : raw.x1;
+    const by = ax === raw.x1 && ay === raw.y1 ? raw.y2 : raw.y1;
+    const key = `${ax},${ay}:${bx},${by}`;
+
+    const entry = {
+      x1: ax,
+      y1: ay,
+      x2: bx,
+      y2: by,
+      code: t.code,
+      brand: t.brand || 'DMC',
+      name: t.name,
+      r: t.r,
+      g: t.g,
+      b: t.b,
+      hex: t.hex,
+      anchor: t.anchor || '',
+      cosmo: t.cosmo || '',
+      jp_coats: t.jp_coats || '',
+      strands: state.outlineStrands || 1,
+      done: false,
+    };
+
+    if (indexByKey.has(key)) {
+      const idx = indexByKey.get(key);
+      const prev = p.backstitch[idx];
+      if (prev.hex !== entry.hex || prev.strands !== entry.strands) {
+        p.backstitch[idx] = { ...entry, done: prev.done };
+        changed = true;
+      }
+    } else {
+      indexByKey.set(key, p.backstitch.length);
+      p.backstitch.push(entry);
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    state.strokeDirty = true;
+    markDirty('backstitch');
+    renderCanvas();
+  }
+}
+
+function handleBeginBackstitchHit(pt) {
+  const p = state.current;
+  if (!p) return;
+  state.strokeSnapshot = takeSnapshot();
+  state.strokeDirty = false;
+  const idx = renderer.findBackstitchNear(pt.x, pt.y, p);
+  if (state.tool === 'backstitch-mark') {
+    state.strokeBsMarkTarget = idx >= 0 ? !p.backstitch[idx].done : true;
+  }
+  applyBackstitchHit(pt);
+}
+
+function handleBackstitchHitMove(pt) {
+  applyBackstitchHit(pt);
+}
+
+function applyBackstitchHit(pt) {
+  const p = state.current;
+  if (!p || !(p.backstitch || []).length) return;
+  const idx = renderer.findBackstitchNear(pt.x, pt.y, p);
+  if (idx < 0) return;
+
+  if (state.tool === 'backstitch-erase') {
+    p.backstitch.splice(idx, 1);
+    state.strokeDirty = true;
+    markDirty('backstitch');
+    renderCanvas();
+  } else if (state.tool === 'backstitch-mark') {
+    if (Boolean(p.backstitch[idx].done) !== state.strokeBsMarkTarget) {
+      p.backstitch[idx].done = state.strokeBsMarkTarget;
+      state.strokeDirty = true;
+      markDirty('backstitch');
+      renderCanvas();
+    }
+  }
+}
+
 function handleEndStroke() {
   if (state.strokeDirty && state.strokeSnapshot) {
     pushUndoSnapshot(state.strokeSnapshot);
     recomputeLocalPaletteStats();
     renderFlossLegend();
+    renderOutlinesPanel();
     renderShoppingList();
   }
   state.strokeSnapshot = null;
@@ -879,7 +1062,9 @@ function handleCancelStroke() {
     state.current.grid = state.strokeSnapshot.grid;
     state.current.completed = state.strokeSnapshot.completed;
     state.current.palette = state.strokeSnapshot.palette;
+    state.current.backstitch = state.strokeSnapshot.backstitch || [];
     updateStudioStats();
+    renderOutlinesPanel();
     renderCanvas();
   }
   state.strokeSnapshot = null;
@@ -898,8 +1083,8 @@ async function flushSave(useBeacon = false) {
   clearTimeout(state.saveTimer);
   const p = state.current;
   if (!p) return;
-  const { grid, completed, meta } = state.dirtyFlags;
-  if (!grid && !completed && !meta) return;
+  const { grid, completed, backstitch, meta } = state.dirtyFlags;
+  if (!grid && !completed && !backstitch && !meta) return;
 
   const patch = {};
   if (meta) {
@@ -916,8 +1101,11 @@ async function flushSave(useBeacon = false) {
   if (completed) {
     patch.completed = p.completed;
   }
+  if (backstitch) {
+    patch.backstitch = p.backstitch || [];
+  }
 
-  state.dirtyFlags = { grid: false, completed: false, meta: false };
+  state.dirtyFlags = { grid: false, completed: false, backstitch: false, meta: false };
 
   if (useBeacon && navigator.sendBeacon) {
     // Best-effort save when page hides on iPad
@@ -942,6 +1130,7 @@ async function flushSave(useBeacon = false) {
     // Re-mark dirty so next tick retries
     if (grid) state.dirtyFlags.grid = true;
     if (completed) state.dirtyFlags.completed = true;
+    if (backstitch) state.dirtyFlags.backstitch = true;
     if (meta) state.dirtyFlags.meta = true;
     setSaveStatus('error', 'Save failed');
     toast(`Save error: ${err.message}`, true);
@@ -1106,6 +1295,127 @@ function renderFlossLegend() {
   }
 }
 
+function renderOutlinesPanel() {
+  const p = state.current;
+  if (!p) return;
+  const segs = p.backstitch || [];
+  const doneCount = segs.filter((s) => s.done).length;
+  const badge = document.getElementById('outline-progress-badge');
+  badge.textContent = segs.length === 0 ? '0 lines' : `${doneCount} / ${segs.length} done`;
+
+  const t = state.outlineThread;
+  const sw = document.getElementById('outline-active-swatch');
+  sw.style.setProperty('--outline-color', t.hex);
+  document.getElementById('outline-active-code').textContent = formatThreadLabel(t, p.thread_brand_display);
+  document.getElementById('outline-active-name').textContent = t.name;
+
+  // Render quick classic outline thread buttons
+  const presetsEl = document.getElementById('outline-quick-swatches');
+  presetsEl.innerHTML = '';
+  for (const preset of CLASSIC_OUTLINE_THREADS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset-swatch-btn';
+    if (preset.code === t.code && preset.brand === (t.brand || 'DMC')) btn.classList.add('active');
+    btn.style.background = preset.hex;
+    btn.title = `DMC ${preset.code} — ${preset.name}`;
+    btn.addEventListener('click', () => {
+      state.outlineThread = { ...preset };
+      renderOutlinesPanel();
+      setTool('backstitch-draw');
+    });
+    presetsEl.appendChild(btn);
+  }
+
+  // Summarize outline threads currently in pattern
+  const summaryEl = document.getElementById('outline-thread-summary');
+  if (segs.length === 0) {
+    summaryEl.innerHTML = '<p class="muted-sm">No outlines yet. Tap <strong>Auto-Outline</strong> above or pick <strong>Draw ╱</strong> on the left to trace outlines with your Apple Pencil.</p>';
+    return;
+  }
+
+  const groups = new Map();
+  for (const seg of segs) {
+    const key = `${seg.brand || 'DMC'}:${seg.code || '310'}:${seg.strands || 1}`;
+    if (!groups.has(key)) {
+      groups.set(key, { ...seg, count: 0, doneCount: 0 });
+    }
+    const g = groups.get(key);
+    g.count += 1;
+    if (seg.done) g.doneCount += 1;
+  }
+
+  summaryEl.innerHTML = '';
+  for (const g of [...groups.values()].sort((a, b) => b.count - a.count)) {
+    const row = document.createElement('div');
+    row.className = 'outline-summary-row';
+    row.innerHTML = `
+      <span class="outline-line-swatch" style="--outline-color:${g.hex};width:28px;height:28px"></span>
+      <div class="floss-info">
+        <div class="floss-code-line">
+          <span class="floss-code">${escapeHtml(formatThreadLabel(g, p.thread_brand_display))}</span>
+          <span class="mono muted-sm">${g.doneCount}/${g.count}</span>
+        </div>
+        <div class="floss-name">${escapeHtml(g.name)} · ${g.strands || 1} strand${(g.strands || 1) > 1 ? 's' : ''}</div>
+      </div>
+    `;
+    summaryEl.appendChild(row);
+  }
+}
+
+async function runAutoOutline(append) {
+  const p = state.current;
+  if (!p) return;
+  const threshold = parseFloat(document.getElementById('studio-bs-threshold').value || '26');
+  const smooth = document.getElementById('studio-bs-smooth').checked;
+  const btn = document.getElementById(append ? 'btn-auto-outline-add' : 'btn-auto-outline-replace');
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Generating...';
+  try {
+    const res = await api.autoBackstitch({
+      width: p.width,
+      height: p.height,
+      palette: p.palette,
+      grid: p.grid,
+      threshold,
+      outline_outer: true,
+      smooth_diagonals: smooth,
+      min_chain_len: 2,
+      thread: state.outlineThread,
+      strands: state.outlineStrands,
+    });
+    const generated = res.backstitch || [];
+    pushUndoSnapshot();
+    if (append) {
+      const existing = p.backstitch || [];
+      const seen = new Set(existing.map((s) => canonicalSegKey(s.x1, s.y1, s.x2, s.y2)));
+      for (const seg of generated) {
+        const key = canonicalSegKey(seg.x1, seg.y1, seg.x2, seg.y2);
+        if (!seen.has(key)) {
+          existing.push(seg);
+          seen.add(key);
+        }
+      }
+      p.backstitch = existing;
+    } else {
+      p.backstitch = generated;
+    }
+    renderer.showBackstitch = true;
+    document.getElementById('btn-toggle-backstitch')?.classList.add('active');
+    markDirty('backstitch');
+    renderOutlinesPanel();
+    renderShoppingList();
+    renderCanvas();
+    toast(`Generated ${generated.length} backstitch outline segments`);
+  } catch (err) {
+    toast(`Auto-outline failed: ${err.message}`, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+}
+
 function renderShoppingList() {
   const p = state.current;
   if (!p) return;
@@ -1114,7 +1424,28 @@ function renderShoppingList() {
   document.getElementById('shopping-aida-label').textContent = `${p.fabric_count}-ct`;
   listEl.innerHTML = '';
 
-  const used = p.palette.filter((c) => c.stitches > 0);
+  const used = p.palette.filter((c) => c.stitches > 0).map((c) => ({ ...c, _bsOnly: false }));
+  const presentKeys = new Set(used.map((c) => `${c.brand}:${c.code}`));
+
+  // Include any backstitch-only thread colors (e.g. DMC 310 Black outlines) in shopping list!
+  for (const seg of p.backstitch || []) {
+    const key = `${seg.brand || 'DMC'}:${seg.code || '310'}`;
+    if (!presentKeys.has(key)) {
+      presentKeys.add(key);
+      used.push({
+        code: seg.code || '310',
+        brand: seg.brand || 'DMC',
+        name: seg.name || 'Black',
+        hex: seg.hex || '#000000',
+        anchor: seg.anchor || '',
+        cosmo: seg.cosmo || '',
+        jp_coats: seg.jp_coats || '',
+        stitches: 0,
+        skeins: 0.1,
+        _bsOnly: true,
+      });
+    }
+  }
   let ownedCount = 0;
 
   for (const c of used) {
@@ -1122,6 +1453,9 @@ function renderShoppingList() {
     const isOwned = owned.has(key);
     if (isOwned) ownedCount++;
     const wholeSkeins = Math.max(1, Math.ceil(c.skeins || 0.01));
+    const detailText = c._bsOnly
+      ? `${escapeHtml(c.name)} · Backstitch outline thread`
+      : `${escapeHtml(c.name)} · ${c.stitches.toLocaleString()} stitches`;
 
     const label = document.createElement('label');
     label.className = `shopping-item${isOwned ? ' owned' : ''}`;
@@ -1131,9 +1465,9 @@ function renderShoppingList() {
       <div class="floss-info">
         <div class="floss-code-line">
           <span class="floss-code">${escapeHtml(formatThreadLabel(c, p.thread_brand_display))}</span>
-          <span class="mono muted-sm">${wholeSkeins} skein${wholeSkeins > 1 ? 's' : ''} (${c.skeins.toFixed(2)})</span>
+          <span class="mono muted-sm">${wholeSkeins} skein${wholeSkeins > 1 ? 's' : ''}${c._bsOnly ? '' : ` (${c.skeins.toFixed(2)})`}</span>
         </div>
-        <div class="floss-name">${escapeHtml(c.name)} · ${c.stitches.toLocaleString()} stitches</div>
+        <div class="floss-name">${detailText}</div>
       </div>
     `;
     label.querySelector('input').addEventListener('change', (e) => {
@@ -1291,9 +1625,25 @@ function bindThreadModalEvents() {
   });
 }
 
+async function openOutlineThreadPicker() {
+  if (!state.current) return;
+  state.pickingOutlineThread = true;
+  state.editingColorIndex = -1;
+  document.getElementById('thread-modal-title').textContent = 'Choose Backstitch Outline Thread (DMC)';
+  document.getElementById('thread-edit-extras').classList.add('hidden');
+  document.getElementById('btn-remove-thread').classList.add('hidden');
+  document.getElementById('thread-custom-color').value = state.outlineThread.hex;
+  document.getElementById('thread-custom-hex').value = state.outlineThread.hex;
+  await loadClosestDmcMatches(state.outlineThread.hex);
+  document.getElementById('thread-search-input').value = '';
+  await loadThreadCatalogList('');
+  document.getElementById('modal-thread').classList.remove('hidden');
+}
+
 async function openThreadModal(colorIndex) {
   const p = state.current;
   if (!p) return;
+  state.pickingOutlineThread = false;
   state.editingColorIndex = colorIndex;
   const isEdit = colorIndex >= 0 && colorIndex < p.palette.length;
 
@@ -1394,6 +1744,28 @@ async function loadThreadCatalogList(query) {
 function applyChosenThread(thread) {
   const p = state.current;
   if (!p) return;
+
+  if (state.pickingOutlineThread) {
+    state.pickingOutlineThread = false;
+    state.outlineThread = {
+      code: thread.code,
+      brand: thread.brand || 'DMC',
+      name: thread.name,
+      r: thread.r,
+      g: thread.g,
+      b: thread.b,
+      hex: thread.hex,
+      anchor: thread.anchor || '',
+      cosmo: thread.cosmo || '',
+      jp_coats: thread.jp_coats || '',
+    };
+    document.getElementById('modal-thread').classList.add('hidden');
+    renderOutlinesPanel();
+    setTool('backstitch-draw');
+    toast(`Outline thread set to ${thread.brand || 'DMC'} ${thread.code}`);
+    return;
+  }
+
   pushUndoSnapshot();
 
   if (state.editingColorIndex >= 0 && state.editingColorIndex < p.palette.length) {

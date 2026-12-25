@@ -631,6 +631,7 @@ def render_pattern_thumbnail(
     palette: List[Dict[str, Any]],
     grid: List[int],
     completed: Optional[List[int]] = None,
+    backstitch: Optional[List[Dict[str, Any]]] = None,
     max_dim: int = 320,
 ) -> str:
     """Render a crisp PNG thumbnail (as data URL) for the Pattern Library gallery."""
@@ -660,17 +661,29 @@ def render_pattern_thumbnail(
     else:
         img = img.resize((width * scale, height * scale), Image.Resampling.NEAREST)
 
+    cw = img.width / width
+    ch = img.height / height
+    draw = ImageDraw.Draw(img, "RGBA")
+
     # Subtle 10x10 grid hint when cells are large enough
     if img.width >= width * 4 and img.height >= height * 4:
-        draw = ImageDraw.Draw(img, "RGBA")
-        cw = img.width / width
-        ch = img.height / height
         for x in range(10, width, 10):
             px = int(round(x * cw))
             draw.line([(px, 0), (px, img.height)], fill=(38, 33, 28, 55), width=1)
         for y in range(10, height, 10):
             py = int(round(y * ch))
             draw.line([(0, py), (img.width, py)], fill=(38, 33, 28, 55), width=1)
+
+    # Render backstitch outlines cleanly onto gallery thumbnails too!
+    if backstitch:
+        lw = max(1, int(round(min(cw, ch) * 0.25)))
+        for seg in backstitch:
+            x1 = int(round(seg["x1"] * cw))
+            y1 = int(round(seg["y1"] * ch))
+            x2 = int(round(seg["x2"] * cw))
+            y2 = int(round(seg["y2"] * ch))
+            r, g, b = int(seg.get("r", 0)), int(seg.get("g", 0)), int(seg.get("b", 0))
+            draw.line([(x1, y1), (x2, y2)], fill=(r, g, b, 240), width=lw)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=True)
