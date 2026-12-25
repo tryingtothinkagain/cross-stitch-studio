@@ -120,17 +120,17 @@ Once inside the **Studio**, every stroke auto-saves to your computer within a se
 - If you aren't using a stylus, turn **Stylus Only** off so 1 finger marks cells and 2 fingers pan/pinch-zoom.
 
 #### Left Tool Dock — Progress Tracking Tools
-- **Smart ✓ (Recommended everyday tool):** Swipe across unstitched cells to mark them **Completed**. Swipe across already-completed cells to unmark them.
-- **Done:** Strictly marks cells as completed.
+- **Mark ✓ (Recommended everyday tool):** Swipe across unstitched cells to mark them **Completed** (shaded bright emerald green with a crisp checkmark). Swipe across already-completed cells to unmark them.
+- **Add ✓:** Strictly marks cells as completed without accidentally unmarking cells you already finished.
 - **Unmark:** Removes completed or highlighted marks.
 - **Highlight:** Yellow highlighter mark — great for marking the next section you plan to stitch or where you parked a thread.
 - **Block ✓:** Tap any contiguous block of one color to mark (or unmark) the whole block in a single tap!
 
 #### Left Tool Dock — Backstitch Outline Tools (Making Details Pop!)
-Near the end of a cross-stitch project, stitchers often add **backstitch outlines** (crisp straight or diagonal lines stitched along fabric corners, typically in 1 strand of **DMC 310 Black** or **DMC 3371 Black Brown**) to make eyes, petals, lettering, and shapes stand out sharply.
-- **Draw ╱:** Touch and drag along stitch corners with your Apple Pencil (or mouse) to trace clean horizontal, vertical, or 45° diagonal outline stitches — they snap neatly to the Aida holes!
-- **Done ╱:** Tap or swipe along backstitch outlines as you finish sewing them to mark them completed (completed outlines highlight in emerald green — or appear as finished thread in *Show × Stitch* mode!).
-- **Erase ╱:** Swipe over any outline segment you want to remove.
+Near the end of a cross-stitch project, stitchers often add **backstitch outlines** (crisp straight, 45° diagonal, or slanted thread lines stitched from corner to corner of the fabric squares, typically in 1 strand of **DMC 310 Black** or **DMC 3371 Black Brown**) to make eyes, petals, lettering, and shapes stand out sharply.
+- **Draw ╱:** Press on any stitch corner (hole A) and **drag straight to any other stitch corner (hole B)** — you'll see a live preview line! Drag horizontally, vertically, at **45° diagonally** (across 1 or multiple squares), or at a **fractional slant** (like 2-over-1 for gentle curves and whiskers), then lift to place the outline cleanly. Drag back onto the starting hole to cancel.
+- **Done ╱:** Hover or tap/swipe along any outline line to mark it stitched — completed outlines light up in **bright emerald green** and tick up the outline counter (`╱`) in the top progress bar. Tap a completed green outline again to unmark it.
+- **Erase ╱:** Hover and tap/swipe over any outline segment you want to remove.
 - **Outlines Tab (Right Sidebar):**
   - Tap **Auto-Outline** to automatically detect crisp outlines around high-contrast edges (with an **Edge Detail** slider and **Smooth 45° diagonals** toggle — and you can always tap **Undo** if you want to adjust the sensitivity!).
   - Pick **1 strand** (classic crisp outline) or **2 strands** (bold accent) and choose from quick classic colors (`DMC 310 Black`, `DMC 3371 Black Brown`, `DMC 3799 Charcoal`, `DMC 823 Navy`, `DMC 938 Coffee`, `DMC B5200 Snow White`) or tap **Pick DMC** to choose any of the 454 official DMC colors!

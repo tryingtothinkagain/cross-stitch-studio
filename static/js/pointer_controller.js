@@ -53,6 +53,8 @@ export class PointerController {
     this.drawStartTime = 0;
     this.lastCell = null;
     this.lastVertex = null;
+    this.dragStartVertex = null;
+    this.lastHitPoint = null;
     this.lastPanPoint = null;
     this.lastPinch = null;
 
@@ -80,6 +82,7 @@ export class PointerController {
       if (this.mode === 'idle') {
         this.renderer.hoverCell = null;
         this.renderer.hoverVertex = null;
+        this.renderer.hoverBackstitchIndex = -1;
         this.cb.onHoverCell(null);
       }
     });
@@ -182,9 +185,10 @@ export class PointerController {
       this.mode = 'draw';
       this.drawPointerId = e.pointerId;
       this.drawStartTime = performance.now();
+      this.dragStartVertex = vertex;
       this.lastVertex = vertex;
       this.renderer.hoverVertex = vertex;
-      this.cb.onBeginBackstitchDraw(vertex);
+      this.cb.onBackstitchDraftStart(vertex);
       return;
     }
 
@@ -192,6 +196,7 @@ export class PointerController {
       this.mode = 'draw';
       this.drawPointerId = e.pointerId;
       this.drawStartTime = performance.now();
+      this.lastHitPoint = pt;
       this.cb.onBeginBackstitchHit(pt);
       return;
     }
@@ -253,21 +258,29 @@ export class PointerController {
     if (this.mode === 'draw' && e.pointerId === this.drawPointerId) {
       if (currentTool === 'backstitch-draw') {
         const vertex = this.renderer.screenToVertex(pt.x, pt.y, pattern);
-        if (vertex && this.lastVertex && (vertex.x !== this.lastVertex.x || vertex.y !== this.lastVertex.y)) {
-          const path = bresenhamCells(this.lastVertex.x, this.lastVertex.y, vertex.x, vertex.y);
-          const segs = [];
-          for (let i = 0; i < path.length - 1; i++) {
-            segs.push({ x1: path[i].x, y1: path[i].y, x2: path[i + 1].x, y2: path[i + 1].y });
+        if (vertex && this.dragStartVertex) {
+          if (!this.lastVertex || vertex.x !== this.lastVertex.x || vertex.y !== this.lastVertex.y) {
+            this.lastVertex = vertex;
+            this.renderer.hoverVertex = vertex;
+            this.cb.onBackstitchDraftMove(this.dragStartVertex, vertex);
           }
-          this.lastVertex = vertex;
-          this.renderer.hoverVertex = vertex;
-          this.cb.onBackstitchSegments(segs);
         }
         return;
       }
 
       if (currentTool === 'backstitch-mark' || currentTool === 'backstitch-erase') {
-        this.cb.onBackstitchHitMove(pt);
+        // Sample intermediate points along fast stylus swipes so no thin outline is skipped
+        const prev = this.lastHitPoint || pt;
+        const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
+        const steps = Math.max(1, Math.ceil(dist / 6));
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          this.cb.onBackstitchHitMove({
+            x: prev.x + (pt.x - prev.x) * t,
+            y: prev.y + (pt.y - prev.y) * t,
+          });
+        }
+        this.lastHitPoint = pt;
         return;
       }
 
@@ -291,13 +304,25 @@ export class PointerController {
         const vertex = this.renderer.screenToVertex(pt.x, pt.y, pattern);
         const prevV = this.renderer.hoverVertex;
         this.renderer.hoverCell = null;
+        this.renderer.hoverBackstitchIndex = -1;
         if (vertex?.x !== prevV?.x || vertex?.y !== prevV?.y) {
           this.renderer.hoverVertex = vertex;
           this.cb.onViewportChange();
         }
         return;
       }
+      if (currentTool === 'backstitch-mark' || currentTool === 'backstitch-erase') {
+        const hitIdx = this.renderer.findBackstitchNear(pt.x, pt.y, pattern);
+        this.renderer.hoverCell = null;
+        this.renderer.hoverVertex = null;
+        if (hitIdx !== this.renderer.hoverBackstitchIndex) {
+          this.renderer.hoverBackstitchIndex = hitIdx;
+          this.cb.onViewportChange();
+        }
+        return;
+      }
       this.renderer.hoverVertex = null;
+      this.renderer.hoverBackstitchIndex = -1;
       const cell = this.renderer.screenToCell(pt.x, pt.y, pattern);
       const prev = this.renderer.hoverCell;
       if ((cell?.x !== prev?.x) || (cell?.y !== prev?.y)) {
@@ -311,11 +336,16 @@ export class PointerController {
     this.activePointers.delete(e.pointerId);
 
     if (this.mode === 'draw' && e.pointerId === this.drawPointerId) {
+      if (this.cb.getTool() === 'backstitch-draw' && this.dragStartVertex && this.lastVertex) {
+        this.cb.onBackstitchDraftCommit(this.dragStartVertex, this.lastVertex);
+      }
       this.cb.onEndStroke();
       this.mode = 'idle';
       this.drawPointerId = null;
       this.lastCell = null;
       this.lastVertex = null;
+      this.dragStartVertex = null;
+      this.lastHitPoint = null;
       return;
     }
 

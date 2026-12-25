@@ -104,8 +104,9 @@ async function init() {
     onHoverCell: (cell) => updateCellReadout(cell),
     onBeginStroke: (cell) => handleBeginStroke(cell),
     onStrokeCells: (cells) => handleStrokeCells(cells),
-    onBeginBackstitchDraw: (vertex) => handleBeginBackstitchDraw(vertex),
-    onBackstitchSegments: (segs) => handleBackstitchSegments(segs),
+    onBackstitchDraftStart: (vertex) => handleBackstitchDraftStart(vertex),
+    onBackstitchDraftMove: (v1, v2) => handleBackstitchDraftMove(v1, v2),
+    onBackstitchDraftCommit: (v1, v2) => handleBackstitchDraftCommit(v1, v2),
     onBeginBackstitchHit: (pt) => handleBeginBackstitchHit(pt),
     onBackstitchHitMove: (pt) => handleBackstitchHitMove(pt),
     onEndStroke: () => handleEndStroke(),
@@ -603,6 +604,7 @@ function bindStudioEvents() {
     pushUndoSnapshot();
     for (const seg of state.current.backstitch) seg.done = false;
     markDirty('backstitch');
+    updateStudioStats();
     renderOutlinesPanel();
     renderCanvas();
     toast('Outline progress reset');
@@ -613,6 +615,7 @@ function bindStudioEvents() {
     pushUndoSnapshot();
     state.current.backstitch = [];
     markDirty('backstitch');
+    updateStudioStats();
     renderOutlinesPanel();
     renderShoppingList();
     renderCanvas();
@@ -672,12 +675,19 @@ function setTool(tool) {
     renderer.showBackstitch = true;
     document.getElementById('btn-toggle-backstitch')?.classList.add('active');
   }
-  if (tool !== 'backstitch-draw' && renderer) {
-    renderer.hoverVertex = null;
+  if (renderer) {
+    if (tool !== 'backstitch-draw') {
+      renderer.hoverVertex = null;
+      renderer.draftBackstitch = null;
+    }
+    if (tool !== 'backstitch-mark' && tool !== 'backstitch-erase') {
+      renderer.hoverBackstitchIndex = -1;
+    }
     renderCanvas();
   }
   const canvas = document.getElementById('pattern-canvas');
   canvas.style.cursor = tool === 'pan' ? 'grab' : 'crosshair';
+  updateCellReadout(null);
 }
 
 function setStylusOnly(enabled) {
@@ -789,12 +799,26 @@ function handleBeginStroke(cell) {
 
   state.strokeSnapshot = takeSnapshot();
   state.strokeDirty = false;
+  state.strokeWarnedReason = null;
 
   if (state.tool === 'mark-smart') {
     // Starting on a completed stitch unmarks for this stroke; otherwise marks done!
     state.strokeSmartTarget = p.completed[idx] === 1 ? 0 : 1;
   } else if (state.tool === 'mark-highlight') {
     state.strokeSmartTarget = p.completed[idx] === 2 ? 0 : 2;
+  }
+
+  // Helpful feedback if a mark tool starts on empty fabric or Spotlight-locked color
+  if (state.tool.startsWith('mark-')) {
+    const startColor = p.grid[idx];
+    if (startColor < 0) {
+      toast('Empty fabric cannot be marked Done — use Paint first to add stitches');
+      state.strokeWarnedReason = 'empty';
+    } else if (state.spotlightIndex >= 0 && state.lockToSpotlight && startColor !== state.spotlightIndex) {
+      const sc = p.palette[state.spotlightIndex];
+      toast(`Brush locked to ${formatThreadLabel(sc, p.thread_brand_display)} — uncheck "Lock brush to color" to mark other colors`);
+      state.strokeWarnedReason = 'locked';
+    }
   }
 
   if (state.tool === 'mark-fill') {
@@ -938,16 +962,93 @@ function applyFloodRecolor(startCell) {
   }
 }
 
+function gcdInt(a, b) {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x || 1;
+}
+
+function splitBackstitchSpan(v1, v2) {
+  const dx = v2.x - v1.x;
+  const dy = v2.y - v1.y;
+  if (dx === 0 && dy === 0) return [];
+  const steps = gcdInt(dx, dy);
+  const sx = dx / steps;
+  const sy = dy / steps;
+  const segs = [];
+  for (let i = 0; i < steps; i++) {
+    segs.push({
+      x1: v1.x + i * sx,
+      y1: v1.y + i * sy,
+      x2: v1.x + (i + 1) * sx,
+      y2: v1.y + (i + 1) * sy,
+    });
+  }
+  return segs;
+}
+
 function canonicalSegKey(x1, y1, x2, y2) {
   if (x1 < x2 || (x1 === x2 && y1 <= y2)) return `${x1},${y1}:${x2},${y2}`;
   return `${x2},${y2}:${x1},${y1}`;
 }
 
-function handleBeginBackstitchDraw() {
+function handleBackstitchDraftStart(vertex) {
   if (!state.current) return;
   state.strokeSnapshot = takeSnapshot();
   state.strokeDirty = false;
+  renderer.draftBackstitch = {
+    x1: vertex.x,
+    y1: vertex.y,
+    x2: vertex.x,
+    y2: vertex.y,
+    hex: state.outlineThread.hex,
+    strands: state.outlineStrands,
+  };
+  document.getElementById('cell-readout').textContent =
+    `Outline start (${vertex.x}, ${vertex.y}) — drag to any hole (straight, 45° diagonal, or slant)`;
   renderCanvas();
+}
+
+function handleBackstitchDraftMove(v1, v2) {
+  if (!state.current) return;
+  renderer.draftBackstitch = {
+    x1: v1.x,
+    y1: v1.y,
+    x2: v2.x,
+    y2: v2.y,
+    hex: state.outlineThread.hex,
+    strands: state.outlineStrands,
+  };
+  const dx = Math.abs(v2.x - v1.x);
+  const dy = Math.abs(v2.y - v1.y);
+  let desc = 'cancel (same hole)';
+  if (dx > 0 || dy > 0) {
+    const steps = gcdInt(dx, dy);
+    const ux = dx / steps;
+    const uy = dy / steps;
+    if (ux === 1 && uy === 1) desc = `${steps} × 45° diagonal`;
+    else if (ux === 0 || uy === 0) desc = `${steps} × ${uy === 0 ? 'horizontal' : 'vertical'}`;
+    else desc = `${steps} × (${ux}×${uy} slant diagonal)`;
+  }
+  document.getElementById('cell-readout').textContent =
+    `Outline (${v1.x},${v1.y}) → (${v2.x},${v2.y}) · ${desc}`;
+  renderCanvas();
+}
+
+function handleBackstitchDraftCommit(v1, v2) {
+  renderer.draftBackstitch = null;
+  const segs = splitBackstitchSpan(v1, v2);
+  if (segs.length > 0) {
+    handleBackstitchSegments(segs);
+  } else {
+    renderCanvas();
+  }
+  updateCellReadout(null);
 }
 
 function handleBackstitchSegments(segs) {
@@ -1011,6 +1112,10 @@ function handleBackstitchSegments(segs) {
 function handleBeginBackstitchHit(pt) {
   const p = state.current;
   if (!p) return;
+  if (!(p.backstitch || []).length) {
+    toast('No outlines on this chart yet — use Draw ╱ or Outlines → Auto-Outline first');
+    return;
+  }
   state.strokeSnapshot = takeSnapshot();
   state.strokeDirty = false;
   const idx = renderer.findBackstitchNear(pt.x, pt.y, p);
@@ -1032,23 +1137,28 @@ function applyBackstitchHit(pt) {
 
   if (state.tool === 'backstitch-erase') {
     p.backstitch.splice(idx, 1);
+    renderer.hoverBackstitchIndex = -1;
     state.strokeDirty = true;
     markDirty('backstitch');
+    updateStudioStats();
     renderCanvas();
   } else if (state.tool === 'backstitch-mark') {
     if (Boolean(p.backstitch[idx].done) !== state.strokeBsMarkTarget) {
       p.backstitch[idx].done = state.strokeBsMarkTarget;
       state.strokeDirty = true;
       markDirty('backstitch');
+      updateStudioStats();
       renderCanvas();
     }
   }
 }
 
 function handleEndStroke() {
+  renderer.draftBackstitch = null;
   if (state.strokeDirty && state.strokeSnapshot) {
     pushUndoSnapshot(state.strokeSnapshot);
     recomputeLocalPaletteStats();
+    updateStudioStats();
     renderFlossLegend();
     renderOutlinesPanel();
     renderShoppingList();
@@ -1058,6 +1168,7 @@ function handleEndStroke() {
 }
 
 function handleCancelStroke() {
+  renderer.draftBackstitch = null;
   if (state.strokeSnapshot && state.current) {
     state.current.grid = state.strokeSnapshot.grid;
     state.current.completed = state.strokeSnapshot.completed;
@@ -1149,11 +1260,27 @@ function renderCanvas() {
   renderer.render(state.current);
 }
 
+const TOOL_HINTS = {
+  'mark-smart': 'Mark ✓: Tap/drag stitched squares to mark Completed (or swipe done squares to unmark)',
+  'mark-done': 'Add ✓: Tap/drag stitched squares to mark Completed (never unmarks)',
+  'mark-unmark': 'Unmark: Tap/drag completed or highlighted squares to clear marks',
+  'mark-highlight': 'Highlight: Yellow highlighter for marking your next section or parked stitches',
+  'mark-fill': 'Block ✓: Tap a contiguous color block to mark or unmark the whole region',
+  'backstitch-draw': 'Draw ╱: Drag from any stitch corner to another (horizontal, vertical, 45° diagonal, or slant)',
+  'backstitch-mark': 'Done ╱: Tap or swipe outline lines to mark them stitched (turns bright green)',
+  'backstitch-erase': 'Erase ╱: Tap or swipe outline lines to remove them',
+  paint: 'Paint: Draw stitches using the selected floss color from the Floss Key',
+  erase: 'Erase: Clear stitches back to empty unstitched fabric',
+  fill: 'Recolor: Tap a connected color region to repaint it',
+  eyedropper: 'Pick: Tap any stitch to select and spotlight its floss color',
+  pan: 'Pan: Drag to move around the chart',
+};
+
 function updateCellReadout(cell) {
   const el = document.getElementById('cell-readout');
   const p = state.current;
   if (!p || !cell) {
-    el.textContent = p ? `${p.width}×${p.height} · Pinch or scroll to zoom` : 'Ready';
+    el.textContent = p ? (TOOL_HINTS[state.tool] || `${p.width}×${p.height} · Pinch or scroll to zoom`) : 'Ready';
     return;
   }
   const idx = cell.y * p.width + cell.x;
@@ -1211,7 +1338,10 @@ function updateStudioStats() {
   p.total_stitches = total;
   p.completed_stitches = done;
   const pct = total > 0 ? ((done / total) * 100).toFixed(1) : '0.0';
-  document.getElementById('studio-progress-text').textContent = `${done.toLocaleString()} / ${total.toLocaleString()} (${pct}%)`;
+  const bs = p.backstitch || [];
+  const bsDone = bs.filter((s) => s.done).length;
+  const bsSuffix = bs.length > 0 ? ` · ${bsDone}/${bs.length} ╱` : '';
+  document.getElementById('studio-progress-text').textContent = `${done.toLocaleString()} / ${total.toLocaleString()} (${pct}%)${bsSuffix}`;
   document.getElementById('studio-progress-fill').style.width = `${total > 0 ? (done / total) * 100 : 0}%`;
 }
 
@@ -1404,6 +1534,7 @@ async function runAutoOutline(append) {
     renderer.showBackstitch = true;
     document.getElementById('btn-toggle-backstitch')?.classList.add('active');
     markDirty('backstitch');
+    updateStudioStats();
     renderOutlinesPanel();
     renderShoppingList();
     renderCanvas();
