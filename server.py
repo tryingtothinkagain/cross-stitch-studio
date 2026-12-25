@@ -12,7 +12,9 @@ import base64
 import json
 import mimetypes
 import os
+import subprocess
 import sys
+import uuid
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +26,8 @@ from app.color_engine import CATALOG, convert_image_to_pattern, parse_hex_color
 from app.network import get_network_info
 from app.storage import PatternStore
 from app.symbols import get_symbol_catalog
+from app.updater import UpdateManager
+from app.version import RESTART_EXIT_CODE, __version__
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -44,10 +48,22 @@ class StitchServer(ThreadingHTTPServer):
         server_address: tuple[str, int],
         store: PatternStore,
         static_dir: Path = STATIC_DIR,
+        updater: Optional[UpdateManager] = None,
     ) -> None:
         self.store = store
         self.static_dir = static_dir.resolve()
+        self.boot_id = uuid.uuid4().hex[:12]
+        self.restart_requested = False
+        self.updater = updater or UpdateManager(
+            base_dir=BASE_DIR,
+            current_version=__version__,
+            on_restart_requested=self.request_restart,
+        )
         super().__init__(server_address, StitchRequestHandler)
+
+    def request_restart(self) -> None:
+        self.restart_requested = True
+        self.shutdown()
 
 
 class StitchRequestHandler(BaseHTTPRequestHandler):
@@ -120,9 +136,16 @@ class StitchRequestHandler(BaseHTTPRequestHandler):
             if path == "/api/info":
                 port = int(self.server.server_address[1])
                 info = get_network_info(port)
+                info["version"] = __version__
+                info["boot_id"] = self.server.boot_id
                 info["thread_count"] = len(CATALOG.threads)
                 info["symbols"] = get_symbol_catalog()
+                info["update"] = self.server.updater.get_status()
                 self._send_json(info)
+                return
+
+            if path == "/api/update/status":
+                self._send_json(self.server.updater.get_status())
                 return
 
             if path == "/api/threads":
@@ -136,6 +159,15 @@ class StitchRequestHandler(BaseHTTPRequestHandler):
                 limit = max(1, min(20, int(qs.get("limit", ["6"])[0])))
                 r, g, b = parse_hex_color(hex_val)
                 self._send_json({"matches": CATALOG.match_rgb(r, g, b, limit=limit)})
+                return
+
+            if path == "/api/update/check":
+                self._send_json(self.server.updater.check_for_updates())
+                return
+
+            if path == "/api/update/apply":
+                result = self.server.updater.apply_update(trigger_restart=True)
+                self._send_json(result)
                 return
 
             if path == "/api/patterns":
@@ -227,6 +259,15 @@ class StitchRequestHandler(BaseHTTPRequestHandler):
                 self._send_json({"backstitch": segments})
                 return
 
+            if path == "/api/update/check":
+                self._send_json(self.server.updater.check_for_updates())
+                return
+
+            if path == "/api/update/apply":
+                result = self.server.updater.apply_update(trigger_restart=True)
+                self._send_json(result)
+                return
+
             if path == "/api/patterns":
                 body = self._read_json_body()
                 created = self.server.store.create_pattern(body)
@@ -299,9 +340,10 @@ def create_server(
     host: str = "0.0.0.0",
     port: int = 8080,
     db_path: Optional[Path] = None,
+    updater: Optional[UpdateManager] = None,
 ) -> StitchServer:
     store = PatternStore(db_path or DEFAULT_DB_PATH)
-    return StitchServer((host, port), store=store, static_dir=STATIC_DIR)
+    return StitchServer((host, port), store=store, static_dir=STATIC_DIR, updater=updater)
 
 
 def main() -> None:
@@ -309,13 +351,17 @@ def main() -> None:
     parser.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"), help="Bind host (default: 0.0.0.0)")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")), help="Port (default: 8080)")
     parser.add_argument("--db", default=os.environ.get("STITCH_DB", str(DEFAULT_DB_PATH)), help="SQLite database path")
+    parser.add_argument("--no-update-check", action="store_true", help="Disable automatic background update checks")
     args = parser.parse_args()
 
     srv = create_server(host=args.host, port=args.port, db_path=Path(args.db))
+    if not args.no_update_check:
+        srv.updater.start_background_checks(initial_delay=2.0)
+
     net = get_network_info(args.port)
 
     print("\n============================================================")
-    print("  Cross-Stitch Studio is running!")
+    print(f"  Cross-Stitch Studio v{__version__} is running!")
     print("============================================================")
     print(f"  This computer : {net['local_url']}")
     for url in net["lan_urls"]:
@@ -332,7 +378,17 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nShutting down Cross-Stitch Studio...")
     finally:
+        srv.updater.stop()
         srv.server_close()
+
+    if srv.restart_requested:
+        print("\nRestarting Cross-Stitch Studio with newly installed update...")
+        sys.stdout.flush()
+        if os.environ.get("STITCH_WRAPPER") == "1":
+            sys.exit(RESTART_EXIT_CODE)
+        # Direct invocation fallback: respawn fresh process after releasing the port
+        subprocess.Popen([sys.executable, str(BASE_DIR / "server.py"), *sys.argv[1:]], cwd=str(BASE_DIR))
+        sys.exit(0)
 
 
 if __name__ == "__main__":

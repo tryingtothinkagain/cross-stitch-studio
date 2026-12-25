@@ -131,10 +131,21 @@ async function init() {
     state.symbols = state.serverInfo.symbols || [];
     document.getElementById('catalog-badge').textContent =
       `${state.serverInfo.thread_count} Official DMC Thread Colors · ${state.serverInfo.primary_url}`;
+    if (state.serverInfo.update) {
+      renderUpdateUi(state.serverInfo.update);
+    }
+    // Gently re-poll once after 4.5s in case server's boot background check was still running
+    setTimeout(async () => {
+      try {
+        const upd = await api.getUpdateStatus();
+        renderUpdateUi(upd);
+      } catch {}
+    }, 4500);
   } catch (err) {
     toast(`Server connection issue: ${err.message}`, true);
   }
 
+  bindUpdateEvents();
   await refreshLibrary();
 }
 
@@ -255,6 +266,181 @@ function bindLibraryEvents() {
 
   // LAN / iPad Link modal
   document.getElementById('btn-lan-info').addEventListener('click', () => openLanModal());
+}
+
+// ===================== AUTOMATIC UPDATE CHECK & ONE-CLICK UPGRADE =====================
+let updateDismissed = false;
+
+function bindUpdateEvents() {
+  document.getElementById('btn-update-open').addEventListener('click', () => openUpdateModal());
+  document.getElementById('btn-banner-upgrade').addEventListener('click', () => openUpdateModal());
+  document.getElementById('btn-banner-dismiss').addEventListener('click', () => {
+    updateDismissed = true;
+    document.getElementById('update-banner').classList.add('hidden');
+  });
+
+  document.getElementById('btn-update-check-now').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-update-check-now');
+    btn.disabled = true;
+    btn.textContent = 'Checking...';
+    try {
+      const status = await api.checkForUpdates();
+      renderUpdateUi(status);
+      if (status.update_available) {
+        toast(`Update v${status.latest_version} is available!`);
+      } else if (status.status === 'error') {
+        toast(status.error || 'Could not reach GitHub', true);
+      } else {
+        toast(`You are up to date (v${status.current_version})`);
+      }
+    } catch (err) {
+      toast(`Update check failed: ${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Check Now';
+    }
+  });
+
+  document.getElementById('btn-update-apply').addEventListener('click', async () => {
+    await runOneClickUpgrade();
+  });
+}
+
+async function openUpdateModal() {
+  document.getElementById('modal-update').classList.remove('hidden');
+  try {
+    const status = await api.getUpdateStatus();
+    renderUpdateUi(status);
+    if (status.status === 'idle') {
+      const fresh = await api.checkForUpdates();
+      renderUpdateUi(fresh);
+    }
+  } catch (err) {
+    toast(`Could not check update status: ${err.message}`, true);
+  }
+}
+
+function renderUpdateUi(upd) {
+  if (!upd) return;
+  const curVer = upd.current_version || state.serverInfo?.version || '1.2.0';
+  const latestVer = upd.latest_version || curVer;
+  const hasUpdate = Boolean(upd.update_available);
+
+  // Header version / update pill
+  const pillBtn = document.getElementById('btn-update-open');
+  const dot = document.getElementById('update-dot');
+  const label = document.getElementById('update-pill-label');
+  pillBtn.classList.toggle('has-update', hasUpdate);
+  dot.classList.toggle('hidden', !hasUpdate);
+  label.textContent = hasUpdate ? `Update v${latestVer}` : `v${curVer}`;
+
+  // Library top banner when update available
+  const banner = document.getElementById('update-banner');
+  if (hasUpdate && !updateDismissed) {
+    document.getElementById('update-banner-title').textContent =
+      `Cross-Stitch Studio v${latestVer} is available! (installed: v${curVer})`;
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+
+  // Modal contents
+  document.getElementById('upd-current-ver').textContent = `v${curVer}`;
+  document.getElementById('upd-latest-ver').textContent = upd.checked_at ? `v${latestVer}` : '—';
+  document.getElementById('update-checked-line').textContent = upd.checked_at
+    ? `Last checked ${formatRelativeDate(upd.checked_at)}`
+    : 'Automatic background check ready';
+
+  const box = document.getElementById('upd-status-box');
+  const applyBtn = document.getElementById('btn-update-apply');
+  const relLink = document.getElementById('link-update-release');
+  const notesWrap = document.getElementById('upd-notes-wrap');
+  const notesText = document.getElementById('upd-notes-text');
+
+  if (upd.release_url) {
+    relLink.href = upd.release_url;
+    relLink.classList.remove('hidden');
+  } else {
+    relLink.classList.add('hidden');
+  }
+
+  if (hasUpdate) {
+    const sizeKb = upd.asset_size ? ` (~${Math.round(upd.asset_size / 1024)} KB)` : '';
+    const gitNote = upd.is_git_repo
+      ? ' Note: this folder is a Git checkout; upgrading updates files from the release ZIP.'
+      : '';
+    box.innerHTML = `<strong>Update Ready: v${escapeHtml(latestVer)}</strong>${sizeKb}<br/>Click below to automatically download, install, and restart the server.${gitNote}`;
+    applyBtn.textContent = `Upgrade to v${latestVer}`;
+    applyBtn.classList.remove('hidden');
+  } else if (upd.status === 'error') {
+    box.innerHTML = `<strong>Update check unavailable</strong><br/>${escapeHtml(upd.error || 'Could not reach GitHub.')}`;
+    applyBtn.classList.add('hidden');
+  } else if (upd.status === 'checking' || upd.status === 'idle') {
+    box.textContent = 'Checking GitHub Releases for newer versions...';
+    applyBtn.classList.add('hidden');
+  } else {
+    box.innerHTML = `<strong>You're up to date!</strong><br/>Running the latest version (v${escapeHtml(curVer)}).`;
+    applyBtn.classList.add('hidden');
+  }
+
+  if (upd.release_notes && upd.release_notes.trim()) {
+    notesText.textContent = upd.release_notes.trim();
+    notesWrap.classList.remove('hidden');
+  } else {
+    notesWrap.classList.add('hidden');
+  }
+}
+
+async function runOneClickUpgrade() {
+  const applyBtn = document.getElementById('btn-update-apply');
+  const checkBtn = document.getElementById('btn-update-check-now');
+  const progWrap = document.getElementById('upd-progress-wrap');
+  const progTitle = document.getElementById('upd-progress-title');
+  const progSub = document.getElementById('upd-progress-sub');
+  const oldBootId = state.serverInfo?.boot_id || '';
+
+  // Flush any unsaved studio edits before upgrading
+  await flushSave(false);
+
+  applyBtn.disabled = true;
+  checkBtn.disabled = true;
+  progWrap.classList.remove('hidden');
+  progTitle.textContent = 'Downloading & installing update...';
+  progSub.textContent = 'Please wait a moment; your saved patterns are safe.';
+
+  try {
+    const res = await api.applyUpdate();
+    progTitle.textContent = `Installed v${res.to_version}! Restarting server...`;
+    progSub.textContent = 'This page will automatically reload as soon as the server is back.';
+
+    // Poll /api/info until the restarted server responds with a new boot_id
+    const started = Date.now();
+    const waitForRestart = async () => {
+      while (Date.now() - started < 35000) {
+        await new Promise((r) => setTimeout(r, 900));
+        try {
+          const info = await api.getInfo();
+          if (info && info.boot_id && info.boot_id !== oldBootId) {
+            progTitle.textContent = `Upgraded to v${info.version}! Reloading...`;
+            setTimeout(() => window.location.reload(), 400);
+            return;
+          }
+        } catch {
+          // Expected briefly while server closes socket and restarts
+        }
+      }
+      progTitle.textContent = 'Update installed — please refresh the page';
+      progSub.textContent = 'If the server did not restart automatically, reopen start.bat or start-mac.command.';
+      applyBtn.disabled = false;
+      checkBtn.disabled = false;
+    };
+    waitForRestart();
+  } catch (err) {
+    progWrap.classList.add('hidden');
+    applyBtn.disabled = false;
+    checkBtn.disabled = false;
+    toast(`Upgrade failed: ${err.message}`, true);
+  }
 }
 
 async function refreshLibrary() {

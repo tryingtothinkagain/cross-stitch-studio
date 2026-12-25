@@ -181,6 +181,15 @@ Want to tweak a few stray stitches, fix an eye, or draw your own pattern from sc
 
 ---
 
+## Keeping Up to Date (One-Click Upgrades!)
+Cross-Stitch Studio automatically checks GitHub Releases quietly in the background whenever it starts (and every 6 hours while running).
+- When a new version is published, a green **Update** banner and pill appear at the top of your Library — right on your iPad or computer!
+- Tap **View & Upgrade** → **Upgrade to vX.Y.Z** to download the new version, install it, and restart the server automatically in a few seconds.
+- You can also tap the version pill (e.g., `v1.2.0`) in the top-right corner anytime and click **Check Now**.
+- **Your saved patterns (`data/stitchcraft.db`) are never touched or erased during an upgrade.**
+
+---
+
 ## Where Your Data Lives & How to Back It Up
 - Everything is saved locally inside the `data` folder (`data/stitchcraft.db`) inside your `cross-stitch-studio` directory. Nothing is ever sent to any external server.
 - To back up your entire library, simply copy the `data/stitchcraft.db` file somewhere safe (or export individual patterns as `.json` files).

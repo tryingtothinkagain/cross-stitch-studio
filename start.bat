@@ -75,7 +75,16 @@ if not %ERRORLEVEL%==0 (
 )
 
 :run_server
+set "STITCH_WRAPPER=1"
 "%PY_CMD%" server.py %*
+if %ERRORLEVEL%==42 (
+    echo.
+    echo ============================================================
+    echo   Update installed! Restarting Cross-Stitch Studio...
+    echo ============================================================
+    echo.
+    goto :check_deps
+)
 echo.
 echo Server stopped.
 pause

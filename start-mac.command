@@ -29,6 +29,23 @@ else
   "$PY_CMD" -m pip install -r requirements.txt
 fi
 
-"$PY_CMD" server.py "$@"
+export STITCH_WRAPPER=1
+while true; do
+  set +e
+  "$PY_CMD" server.py "$@"
+  rc=$?
+  set -e
+  if [ "$rc" -eq 42 ]; then
+    echo ""
+    echo "============================================================"
+    echo "  Update installed! Restarting Cross-Stitch Studio..."
+    echo "============================================================"
+    echo ""
+    "$PY_CMD" -m pip install -q -r requirements.txt >/dev/null 2>&1 || true
+    continue
+  fi
+  break
+done
+
 echo ""
 read -r -p "Server stopped. Press Enter to close..."

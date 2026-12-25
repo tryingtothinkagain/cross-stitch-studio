@@ -37,6 +37,7 @@ A self-hosted, local-network web application that converts any picture into a cr
   - **Four completed styles**: Dim + Checkmark, Cross-Out, Realistic Finished `×` Stitch (watch the pattern stitch itself to life as you mark cells!), or Fade Out.
 - **Full pattern editing**: Paint stitches, erase to empty cloth, flood-recolor regions, eyedropper, add/replace colors from the searchable 454-color DMC catalog (with live CIEDE2000 custom color matching), customize symbols, merge colors, and 60-step Undo/Redo.
 - **Auto-saving local SQLite library**: Every pattern, edit, completed stitch, owned-thread checkbox, and project note saves automatically to the host PC and syncs across all devices on your LAN.
+- **Automatic Background Update Checker & One-Click Upgrade**: Silently checks GitHub Releases in the background on startup and periodically, shows a friendly update badge when a newer release is available, and lets non-technical users click **Upgrade** right from the browser or iPad to download, safely apply the update (without ever touching `data/stitchcraft.db`), and restart seamlessly.
 - **Printable Chart & Backup Export**: Download high-resolution PNG charts with a full Floss Key, print directly from the browser, or export/import portable `.json` backups.
 
 ---
@@ -101,8 +102,11 @@ cross-stitch-studio/
 ├── start.bat / start.ps1       # Windows quick-launch scripts (auto-installs deps)
 ├── start-mac.command           # macOS double-click launcher (auto-installs deps)
 ├── scripts/
-│   └── allow-lan-firewall.ps1  # Optional Windows Firewall LocalSubnet helper
+│   ├── allow-lan-firewall.ps1  # Optional Windows Firewall LocalSubnet helper
+│   └── build_release.py        # Rebuilds INSTRUCTIONS.html and dist/cross-stitch-studio.zip
 ├── app/
+│   ├── version.py              # Semantic version & GitHub release coordinates
+│   ├── updater.py              # Background GitHub release checker & safe ZIP self-updater
 │   ├── thread_catalog.json     # 454 official DMC floss colors + Anchor/Cosmo/J&P equivalents
 │   ├── symbols.py              # Standard non-confusable chart symbols & WCAG ink helper
 │   ├── color_engine.py         # CIELAB k-means++, CIEDE2000 matcher, dithering & confetti cleaner

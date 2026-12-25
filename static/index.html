@@ -42,6 +42,10 @@
           <svg class="ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
           <span class="hide-sm">iPad Link</span>
         </button>
+        <button class="btn btn-ghost update-pill-btn" id="btn-update-open" type="button" title="Check for Cross-Stitch Studio updates">
+          <span class="update-dot hidden" id="update-dot"></span>
+          <span class="mono" id="update-pill-label">v1.2.0</span>
+        </button>
         <button class="btn btn-icon btn-ghost" id="btn-theme-lib" type="button" title="Toggle Light / Evening Theme" aria-label="Toggle theme">
           <svg class="ico" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
         </button>
@@ -49,6 +53,17 @@
     </header>
 
     <main class="library-main">
+      <div id="update-banner" class="update-banner hidden">
+        <div class="update-banner-text">
+          <strong id="update-banner-title">A new version of Cross-Stitch Studio is ready!</strong>
+          <span class="muted-sm" id="update-banner-sub">One-click upgrade keeps all your saved patterns safe.</span>
+        </div>
+        <div class="row-inline">
+          <button class="btn btn-primary btn-sm" id="btn-banner-upgrade" type="button">View &amp; Upgrade</button>
+          <button class="btn btn-ghost btn-sm" id="btn-banner-dismiss" type="button">Later</button>
+        </div>
+      </div>
+
       <section class="library-toolbar">
         <div>
           <h2 class="section-heading">Saved Patterns</h2>
@@ -739,6 +754,55 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-primary" data-close-modal="modal-lan" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: SOFTWARE UPDATE ===================== -->
+  <div id="modal-update" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+    <div class="modal-backdrop" data-close-modal="modal-update"></div>
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <div>
+          <h2 id="update-modal-title">Software Updates</h2>
+          <p class="muted-sm" id="update-checked-line">Checking GitHub Releases...</p>
+        </div>
+        <button class="btn btn-icon btn-ghost" data-close-modal="modal-update" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body stack-md">
+        <div class="update-version-grid">
+          <div class="spec-card">
+            <div class="spec-card-label">Installed</div>
+            <div class="spec-card-value mono" id="upd-current-ver">v1.2.0</div>
+          </div>
+          <div class="spec-card">
+            <div class="spec-card-label">Latest on GitHub</div>
+            <div class="spec-card-value mono" id="upd-latest-ver">—</div>
+          </div>
+        </div>
+
+        <div id="upd-status-box" class="tip-box">Checking for updates...</div>
+
+        <div id="upd-notes-wrap" class="hidden">
+          <div class="card-label" style="margin-bottom:6px">What's New</div>
+          <pre id="upd-notes-text" class="update-notes-box"></pre>
+        </div>
+
+        <div id="upd-progress-wrap" class="update-progress-box hidden">
+          <div class="spinner"></div>
+          <div>
+            <strong id="upd-progress-title">Installing update...</strong>
+            <div class="muted-sm" id="upd-progress-sub">Downloading release package and restarting server automatically.</div>
+          </div>
+        </div>
+
+        <p class="muted-sm">Your saved patterns and stitch progress (<code>data/stitchcraft.db</code>) are never modified or erased during an upgrade.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btn-update-check-now" type="button">Check Now</button>
+        <div class="spacer"></div>
+        <a id="link-update-release" class="btn btn-ghost hidden" href="#" target="_blank" rel="noopener">Release Page</a>
+        <button class="btn btn-primary hidden" id="btn-update-apply" type="button">Click to Upgrade</button>
       </div>
     </div>
   </div>

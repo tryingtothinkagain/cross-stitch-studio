@@ -26,6 +26,15 @@ export const api = {
   getInfo() {
     return request('/api/info');
   },
+  getUpdateStatus() {
+    return request('/api/update/status');
+  },
+  checkForUpdates() {
+    return request('/api/update/check', { method: 'POST', body: '{}' });
+  },
+  applyUpdate() {
+    return request('/api/update/apply', { method: 'POST', body: '{}' });
+  },
   searchThreads(query = '', limit = 80) {
     const params = new URLSearchParams({ q: query, limit: String(limit) });
     return request(`/api/threads?${params.toString()}`);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cross-Stitch Studio — User Guide &amp; Setup Manual</title>
+  <title>Cross-Stitch Studio v1.2.0 — User Guide &amp; Setup Manual</title>
   <style>
     :root { --bg:#f3ede2; --surface:#fbf8f2; --border:#ddd3c0; --text:#241f1a; --muted:#6c6257; --accent:#b35436; }
     * { box-sizing: border-box; }
@@ -26,7 +26,8 @@
     @media (max-width:640px) { main { padding:22px 18px; } }
   </style>
 </head>
-<body><main>
+<body>
+  <main>
 <h1>Cross-Stitch Studio — User Guide &amp; Setup Manual</h1>
 <p>Welcome to <strong>Cross-Stitch Studio</strong>! This guide is written for everyone — <strong>no Git, coding, or command-line experience needed.</strong></p>
 <p>Cross-Stitch Studio runs privately on your home computer and lets you open it from your <strong>iPad, tablet, phone, or computer</strong> over your home Wi-Fi to turn any picture into a cross-stitch pattern (matched to official <strong>DMC embroidery floss</strong> colors) and mark off stitches with your <strong>Apple Pencil</strong> or finger.</p>
@@ -234,6 +235,15 @@ In Safari on your iPad, tap the <strong>Share button</strong> (square with upwar
 </li>
 </ul>
 <hr />
+<h2>Keeping Up to Date (One-Click Upgrades!)</h2>
+<p>Cross-Stitch Studio automatically checks GitHub Releases quietly in the background whenever it starts (and every 6 hours while running).</p>
+<ul>
+<li>When a new version is published, a green <strong>Update</strong> banner and pill appear at the top of your Library — right on your iPad or computer!</li>
+<li>Tap <strong>View &amp; Upgrade</strong> → <strong>Upgrade to vX.Y.Z</strong> to download the new version, install it, and restart the server automatically in a few seconds.</li>
+<li>You can also tap the version pill (e.g., <code>v1.2.0</code>) in the top-right corner anytime and click <strong>Check Now</strong>.</li>
+<li><strong>Your saved patterns (<code>data/stitchcraft.db</code>) are never touched or erased during an upgrade.</strong></li>
+</ul>
+<hr />
 <h2>Where Your Data Lives &amp; How to Back It Up</h2>
 <ul>
 <li>Everything is saved locally inside the <code>data</code> folder (<code>data/stitchcraft.db</code>) inside your <code>cross-stitch-studio</code> directory. Nothing is ever sent to any external server.</li>
@@ -272,5 +282,6 @@ In Safari on your iPad, tap the <strong>Share button</strong> (square with upwar
 </tbody>
 </table>
 
-</main></body>
+  </main>
+</body>
 </html>
